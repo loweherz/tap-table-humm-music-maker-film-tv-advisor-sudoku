@@ -1,0 +1,292 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Safety Net: Global default-deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // GLOBAL PRIMITIVES
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function hasValidParentProfile(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    // =========================================================================
+    // ENTITY VALIDATION BLUEPRINTS (Pillar 2 & Pillar 5)
+    // =========================================================================
+    function isValidUserProfile(data, userId) {
+      return data is map
+        && data.keys().hasAll(['ownerId', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudioState(data, userId) {
+      return data is map
+        && data.keys().hasAll(['ownerId', 'bpm', 'bars', 'scale', 'volume', 'tracks', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'bpm', 'bars', 'scale', 'volume', 'tracks', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.bpm is number && data.bpm >= 50 && data.bpm <= 240
+        && data.bars is number && data.bars >= 1 && data.bars <= 16
+        && data.scale is string && data.scale.size() >= 1 && data.scale.size() <= 40
+        && data.volume is number && data.volume >= 0 && data.volume <= 1
+        && data.tracks is list
+        && data.tracks.size() <= 24
+        && (data.tracks.size() == 0 || data.tracks[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSudokuState(data, userId) {
+      return data is map
+        && data.keys().hasAll([
+          'ownerId', 'difficulty', 'puzzleStr', 'solutionStr', 'boardStr',
+          'mistakes', 'hintsUsed', 'elapsedSeconds', 'isCompleted', 'stats',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'difficulty', 'puzzleStr', 'solutionStr', 'boardStr',
+          'mistakes', 'hintsUsed', 'elapsedSeconds', 'isCompleted', 'stats',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.difficulty is string
+        && data.difficulty.size() <= 16
+        && data.difficulty in ['makkelijk', 'gemiddeld', 'moeilijk', 'expert']
+        && data.puzzleStr is string && data.puzzleStr.size() == 81 && data.puzzleStr.matches('^[0-9]{81}$')
+        && data.solutionStr is string && data.solutionStr.size() == 81 && data.solutionStr.matches('^[1-9]{81}$')
+        && data.boardStr is string && data.boardStr.size() == 81 && data.boardStr.matches('^[0-9]{81}$')
+        && data.mistakes is number && data.mistakes >= 0 && data.mistakes <= 10000
+        && data.hintsUsed is number && data.hintsUsed >= 0 && data.hintsUsed <= 10000
+        && data.elapsedSeconds is number && data.elapsedSeconds >= 0 && data.elapsedSeconds <= 10000000
+        && data.isCompleted is bool
+        && data.stats is map
+        && data.stats.keys().hasOnly(['makkelijk', 'gemiddeld', 'moeilijk', 'expert'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKijkkompasState(data, userId) {
+      return data is map
+        && data.keys().hasAll([
+          'ownerId', 'medium', 'period', 'genre', 'currentlyFollowing',
+          'watchlist', 'ratings', 'skipped', 'selections', 'lastRefresh',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'medium', 'period', 'genre', 'currentlyFollowing',
+          'watchlist', 'ratings', 'skipped', 'selections', 'lastRefresh',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.medium is string && data.medium.size() <= 12 && data.medium in ['series', 'films']
+        && data.period is string && data.period.size() <= 12 && data.period in ['mix', 'recent']
+        && data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 60
+        && (data.currentlyFollowing == null || data.currentlyFollowing is map)
+        && data.watchlist is list && data.watchlist.size() <= 200
+        && (data.watchlist.size() == 0 || data.watchlist[0] is map)
+        && data.ratings is list && data.ratings.size() <= 500
+        && (data.ratings.size() == 0 || data.ratings[0] is map)
+        && data.skipped is list && data.skipped.size() <= 300
+        && (data.skipped.size() == 0 || data.skipped[0] is string)
+        && data.selections is map
+        && data.selections.keys().hasOnly(['films_mix', 'films_recent', 'series_mix', 'series_recent'])
+        && data.lastRefresh is map
+        && data.lastRefresh.keys().hasOnly(['films_mix', 'films_recent', 'series_mix', 'series_recent'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // COLLECTION RULES
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+
+      // Subcollection 1: SimpelStudio synced project
+      match /studio/{docId} {
+        allow get: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'current'
+          && isOwner(userId)
+          && hasValidParentProfile(userId);
+        allow list: if false;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'current'
+          && isOwner(userId)
+          && isValidStudioState(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentProfile(userId);
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'current'
+          && isOwner(userId)
+          && isValidStudioState(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['bpm', 'bars', 'scale', 'volume', 'tracks', 'updatedAt'])
+          && hasValidParentProfile(userId);
+
+        allow delete: if isVerified()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'current'
+          && isOwner(userId)
+          && hasValidParentProfile(userId);
+      }
+
+      // Subcollection 2: Sudoku Pro synced board & stats
+      match /sudoku/{docId} {
+        allow get: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'current'
+          && isOwner(userId)
+          && hasValidParentProfile(userId);
+        allow list: if false;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'current'
+          && isOwner(userId)
+          && isValidSudokuState(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentProfile(userId);
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'current'
+          && isOwner(userId)
+          && isValidSudokuState(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'difficulty', 'puzzleStr', 'solutionStr', 'boardStr',
+            'mistakes', 'hintsUsed', 'elapsedSeconds', 'isCompleted', 'stats', 'updatedAt'
+          ])
+          && hasValidParentProfile(userId);
+
+        allow delete: if isVerified()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'current'
+          && isOwner(userId)
+          && hasValidParentProfile(userId);
+      }
+
+      // Subcollection 3: Kijkkompas synced watchlist, ratings & selections
+      match /kijkkompas/{docId} {
+        allow get: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'current'
+          && isOwner(userId)
+          && hasValidParentProfile(userId);
+        allow list: if false;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'current'
+          && isOwner(userId)
+          && isValidKijkkompasState(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentProfile(userId);
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'current'
+          && isOwner(userId)
+          && isValidKijkkompasState(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'medium', 'period', 'genre', 'currentlyFollowing',
+            'watchlist', 'ratings', 'skipped', 'selections', 'lastRefresh', 'updatedAt'
+          ])
+          && hasValidParentProfile(userId);
+
+        allow delete: if isVerified()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'current'
+          && isOwner(userId)
+          && hasValidParentProfile(userId);
+      }
+    }
+  }
+}

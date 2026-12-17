@@ -1,0 +1,3872 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SimpelStudio — Zonder gedoe muziek maken</title>
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS & DONKER STUDIO-THEMA (100% OFFLINE CSS)
+       ========================================================================= */
+    :root {
+      --bg-app: #0a0e17;
+      --bg-surface: #121826;
+      --bg-elevated: #1a2336;
+      --bg-hover: #232f48;
+      --border-subtle: #24304a;
+      --border-strong: #334366;
+
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --accent-sky: #38bdf8;
+      --accent-emerald: #10b981;
+      --accent-rose: #f43f5e;
+      --accent-amber: #f59e0b;
+      --accent-violet: #8b5cf6;
+      --accent-pink: #ec4899;
+      --accent-teal: #14b8a6;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.32);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 84px; /* Ruimte voor onderste toetsenbord-dock */
+    }
+
+    body.keyboard-open {
+      padding-bottom: 265px;
+    }
+
+    button, select, input {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #0e1422; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* =========================================================================
+       2. BOVENBALK (TRANSPORT & PROJECT)
+       ========================================================================= */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(10, 14, 23, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 16px;
+    }
+
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.25);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+    .brand-title span { color: var(--accent-sky); }
+    .brand-sub {
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+    }
+
+    .btn-play {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 18px;
+      border-radius: var(--radius-md);
+      background: var(--accent-emerald);
+      color: #04130d;
+      font-weight: 800;
+      font-size: 0.88rem;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.25);
+      transition: background 0.15s ease;
+    }
+    .btn-play:hover { background: #34d399; }
+    .btn-play.is-playing {
+      background: var(--accent-rose);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(244, 63, 94, 0.3);
+    }
+    .btn-play.is-playing:hover { background: #fb7185; }
+
+    .controls-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .bpm-display {
+      color: var(--accent-sky);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      min-width: 58px;
+    }
+
+    .mini-btn {
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: #25324d;
+      color: var(--text-primary);
+      font-size: 0.75rem;
+      font-weight: 700;
+      transition: background 0.12s;
+    }
+    .mini-btn:hover { background: #334569; }
+
+    .seg-group {
+      display: inline-flex;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 3px;
+    }
+    .seg-btn {
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      transition: all 0.12s;
+    }
+    .seg-btn.active {
+      background: var(--accent-sky);
+      color: #06131f;
+    }
+
+    .toggle-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 11px;
+      border-radius: var(--radius-md);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 0.76rem;
+      font-weight: 700;
+      transition: all 0.12s;
+    }
+    .toggle-chip:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .toggle-chip.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #7dd3fc;
+    }
+
+    .styled-select {
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-size: 0.78rem;
+      font-weight: 700;
+      outline: none;
+      cursor: pointer;
+    }
+    .styled-select option {
+      background: #121826;
+      color: #f8fafc;
+    }
+
+    .btn-wav {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-md);
+      background: var(--accent-sky);
+      color: #06131f;
+      font-weight: 800;
+      font-size: 0.8rem;
+      transition: background 0.15s;
+    }
+    .btn-wav:hover { background: #7dd3fc; }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 8px 11px;
+      border-radius: var(--radius-md);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .btn-ghost:hover { background: var(--bg-hover); }
+
+    /* Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 99px;
+      background: #2b3957;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--accent-sky);
+      margin-top: -5px;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
+    }
+
+    /* =========================================================================
+       3. HOOFDCONTAINER & KAARTEN
+       ========================================================================= */
+    .main-wrap {
+      max-width: 1280px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 18px 16px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+    }
+
+    /* Hero / Startkaart */
+    .hero-card {
+      padding: 18px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: linear-gradient(135deg, rgba(26, 35, 54, 0.95), rgba(18, 24, 38, 0.98));
+    }
+
+    .hero-text h2 {
+      margin: 0 0 4px;
+      font-size: 1.08rem;
+      font-weight: 800;
+    }
+    .hero-text p {
+      margin: 0;
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      max-width: 560px;
+      line-height: 1.45;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 16px;
+      border-radius: var(--radius-md);
+      font-weight: 800;
+      font-size: 0.85rem;
+      transition: filter 0.15s, transform 0.1s;
+    }
+    .btn-cta:hover { filter: brightness(1.1); }
+    .btn-cta-indigo { background: #4f46e5; color: #fff; box-shadow: 0 4px 14px rgba(79, 70, 229, 0.3); }
+    .btn-cta-rose { background: #e11d48; color: #fff; box-shadow: 0 4px 14px rgba(225, 29, 72, 0.32); }
+    .btn-cta-slate { background: var(--bg-elevated); color: #7dd3fc; border: 1px solid var(--border-strong); }
+
+    /* =========================================================================
+       4. SPORENLIJST & SEQUENCER
+       ========================================================================= */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+    .section-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+    .playhead-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      color: var(--accent-sky);
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      padding: 3px 10px;
+      border-radius: 99px;
+    }
+
+    .tracks-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .track-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-left-width: 5px;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .track-card.selected {
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.55), var(--shadow-card);
+    }
+    .track-card.is-recording {
+      box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.85), 0 0 24px rgba(244, 63, 94, 0.2);
+    }
+
+    .track-header {
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .track-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .track-name-input {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      padding: 4px 7px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      width: 155px;
+    }
+    .track-name-input:hover, .track-name-input:focus {
+      background: var(--bg-elevated);
+      border-color: var(--border-strong);
+      outline: none;
+    }
+
+    .inst-select {
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      cursor: pointer;
+      outline: none;
+    }
+    .inst-select option {
+      background: #121826;
+      color: #f8fafc;
+    }
+
+    .track-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .vol-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      margin-right: 4px;
+    }
+    .vol-wrap input[type="range"] { width: 72px; }
+
+    .sq-btn {
+      width: 31px;
+      height: 31px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 0.76rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .sq-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .sq-btn.muted { background: var(--accent-rose); border-color: var(--accent-rose); color: #fff; }
+    .sq-btn.solo { background: var(--accent-amber); border-color: var(--accent-amber); color: #0b0f19; }
+    .sq-btn.rec-btn { color: #fb7185; border-color: rgba(244, 63, 94, 0.35); background: rgba(244, 63, 94, 0.1); }
+    .sq-btn.rec-btn:hover { background: rgba(244, 63, 94, 0.25); }
+    .sq-btn.rec-btn.active { background: var(--accent-rose); color: #fff; animation: recPulse 1s infinite; }
+
+    .btn-edit-notes {
+      padding: 6px 11px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+    .btn-edit-notes:hover { background: var(--bg-hover); }
+    .btn-edit-notes.open { background: var(--accent-sky); color: #06131f; border-color: var(--accent-sky); }
+
+    /* Mini-preview tijdlijn in elk spoor */
+    .mini-timeline-wrap {
+      padding: 0 14px 12px;
+    }
+    .mini-timeline {
+      display: grid;
+      gap: 2px;
+      height: 30px;
+      padding: 3px;
+      border-radius: 9px;
+      background: #0c111d;
+      border: 1px solid rgba(148, 163, 184, 0.1);
+    }
+    .mini-step {
+      border-radius: 3px;
+      height: 100%;
+      background: #141c2e;
+      position: relative;
+      overflow: hidden;
+    }
+    .mini-step.beat-start { background: #1a253d; }
+    .mini-step.is-playhead {
+      outline: 2px solid #ffffff;
+      z-index: 2;
+    }
+    .mini-dot {
+      position: absolute;
+      left: 1px;
+      right: 1px;
+      border-radius: 2px;
+    }
+
+    /* Uitklapbare noten- & drum-editor */
+    .track-editor {
+      border-top: 1px solid var(--border-subtle);
+      padding: 12px 14px 16px;
+      background: #0e1422;
+      overflow-x: auto;
+    }
+    .editor-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+    .editor-toolbar-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .grid-scroller {
+      min-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .grid-row {
+      display: grid;
+      align-items: center;
+      gap: 3px;
+    }
+    .grid-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      padding: 4px 6px;
+      border-radius: 6px;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: background 0.1s, color 0.1s;
+    }
+    .grid-label:hover {
+      background: var(--bg-elevated);
+      color: #fff;
+    }
+    .step-cell {
+      height: 24px;
+      border-radius: 5px;
+      background: #172033;
+      transition: background 0.07s, transform 0.07s;
+    }
+    .step-cell.bar-alt { background: #131b2b; }
+    .step-cell:hover { background: #293856; }
+    .step-cell.active { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.28); }
+    .step-cell.sustain { opacity: 0.55; }
+    .step-cell.is-playhead { box-shadow: inset 0 0 0 2px #ffffff; }
+
+    /* =========================================================================
+       5. 1-KLIK TOEVOEGEN BALK (ONDERAAN IN DE FLOW)
+       ========================================================================= */
+    .quick-add-card {
+      padding: 16px 18px;
+    }
+    .quick-add-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .quick-btn {
+      padding: 13px 14px;
+      border-radius: var(--radius-md);
+      text-align: left;
+      border: 1px solid transparent;
+      transition: transform 0.1s, filter 0.15s;
+    }
+    .quick-btn:hover { filter: brightness(1.12); }
+    .quick-btn-title { font-size: 0.86rem; font-weight: 800; margin-bottom: 3px; }
+    .quick-btn-desc { font-size: 0.72rem; color: var(--text-secondary); line-height: 1.35; }
+
+    .q-beat { background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.32); }
+    .q-beat .quick-btn-title { color: #fb7185; }
+    .q-bass { background: rgba(139, 92, 246, 0.14); border-color: rgba(139, 92, 246, 0.32); }
+    .q-bass .quick-btn-title { color: #c4b5fd; }
+    .q-chords { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.32); }
+    .q-chords .quick-btn-title { color: #7dd3fc; }
+    .q-upload { background: rgba(99, 102, 241, 0.14); border-color: rgba(99, 102, 241, 0.35); }
+    .q-upload .quick-btn-title { color: #a5b4fc; }
+    .q-record { background: rgba(225, 29, 72, 0.22); border-color: rgba(244, 63, 94, 0.55); }
+    .q-record .quick-btn-title { color: #fda4af; }
+    .q-prince { background: rgba(168, 85, 247, 0.2); border-color: rgba(192, 132, 252, 0.55); }
+    .q-prince .quick-btn-title { color: #e9d5ff; }
+
+    /* Subtiele paarse 80s / Prince accentbadge */
+    .prince-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: rgba(168, 85, 247, 0.22);
+      border: 1px solid rgba(192, 132, 252, 0.45);
+      color: #e9d5ff;
+      font-size: 0.65rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    /* =========================================================================
+       6. ON-SCREEN TOETSENBORD & LIVE OPNAME DOCK (ONDERAAN VAST)
+       ========================================================================= */
+    .keyboard-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 45;
+      background: rgba(15, 21, 34, 0.97);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border-strong);
+      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+      transition: transform 0.22s ease;
+    }
+
+    .kbd-header {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .kbd-body {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 16px 14px;
+      display: none;
+    }
+    .keyboard-dock.open .kbd-body {
+      display: block;
+    }
+
+    .kbd-keys-row {
+      display: grid;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 8px;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    .piano-key {
+      height: 108px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #f8fafc 0%, #dbeafe 100%);
+      color: #0f172a;
+      border: 1px solid #93c5fd;
+      border-bottom: 5px solid #64748b;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 4px 12px;
+      transition: transform 0.05s, background 0.06s, box-shadow 0.06s;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+    }
+    .piano-key.root-note {
+      background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
+      border-color: #38bdf8;
+    }
+    .piano-key.pressed {
+      transform: translateY(3px);
+      border-bottom-width: 2px;
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.55);
+    }
+    .piano-key .key-letter {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: rgba(15, 23, 42, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
+    .piano-key.pressed .key-letter {
+      background: rgba(255, 255, 255, 0.25);
+    }
+    .piano-key .key-note {
+      font-size: 0.86rem;
+      font-weight: 800;
+    }
+
+    .btn-live-rec {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 15px;
+      border-radius: 10px;
+      background: var(--accent-rose);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.8rem;
+      box-shadow: 0 4px 12px rgba(244, 63, 94, 0.35);
+    }
+    .btn-live-rec:hover { background: #fb7185; }
+    .btn-live-rec.recording {
+      background: #fbbf24;
+      color: #0b0f19;
+      box-shadow: 0 4px 12px rgba(251, 191, 36, 0.35);
+    }
+
+    .rec-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .rec-dot.pulse { animation: recPulse 0.9s infinite; }
+
+    /* Aftel-overlay tijdens Live Toetsenbord Opname */
+    .countdown-banner {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 70;
+      background: rgba(10, 14, 23, 0.92);
+      border: 2px solid var(--accent-rose);
+      border-radius: 24px;
+      padding: 28px 46px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+      pointer-events: none;
+    }
+    .countdown-num {
+      font-size: 4.5rem;
+      font-weight: 900;
+      color: #fb7185;
+      line-height: 1;
+    }
+    .countdown-sub {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-top: 8px;
+    }
+
+    /* =========================================================================
+       7. MODALS, DRAG-AND-DROP & TOASTS
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(5, 8, 15, 0.8);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .modal-head h3 { margin: 0; font-size: 1.1rem; font-weight: 800; }
+    .modal-head p { margin: 3px 0 0; font-size: 0.78rem; color: var(--text-secondary); }
+
+    .dropzone {
+      border: 2px dashed var(--border-strong);
+      border-radius: 16px;
+      padding: 26px 18px;
+      text-align: center;
+      background: var(--bg-elevated);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dropzone.dragover, .dropzone:hover {
+      border-color: var(--accent-sky);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 10px;
+    }
+    .preset-item {
+      padding: 13px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      text-align: left;
+      transition: all 0.12s;
+    }
+    .preset-item:hover {
+      background: var(--bg-hover);
+      border-color: var(--accent-sky);
+    }
+    .preset-item.highlight {
+      background: rgba(139, 92, 246, 0.2);
+      border-color: rgba(139, 92, 246, 0.55);
+      grid-column: 1 / -1;
+    }
+
+    .inst-pick-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 9px;
+    }
+    .inst-pick-btn {
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      text-align: left;
+      transition: all 0.12s;
+    }
+    .inst-pick-btn.selected {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent-sky);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3);
+    }
+
+    .vu-track {
+      height: 12px;
+      width: 100%;
+      border-radius: 99px;
+      background: #0c111d;
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+    }
+    .vu-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #10b981, #f59e0b, #f43f5e);
+      transition: width 0.06s linear;
+    }
+
+    .toast-stack {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      width: 92%;
+      max-width: 440px;
+    }
+    .toast {
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.22s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast-info { background: #1e293b; border: 1px solid #475569; color: #fff; }
+    .toast-success { background: var(--accent-emerald); color: #04130d; }
+    .toast-error { background: var(--accent-rose); color: #fff; }
+
+    .hidden { display: none !important; }
+
+    @keyframes recPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(1.15); }
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .spinner {
+      width: 22px;
+      height: 22px;
+      border: 3px solid var(--accent-sky);
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    /* Mobiele optimalisatie */
+    @media (max-width: 720px) {
+      .piano-key { height: 86px; padding: 7px 2px 8px; }
+      .piano-key .key-note { font-size: 0.74rem; }
+      .piano-key .key-letter { width: 22px; height: 22px; font-size: 0.72rem; }
+      .brand-sub { display: none; }
+      .track-name-input { width: 125px; }
+      body.keyboard-open { padding-bottom: 245px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =========================================================================
+       1. BOVENBALK (TRANSPORT & PROJECT)
+       ========================================================================= -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <!-- Merk & Afspelen -->
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l12-2v13"/>
+            <circle cx="6" cy="18" r="3"/>
+            <circle cx="18" cy="16" r="3"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">Simpel<span>Studio</span></div>
+          <div class="brand-sub">Zonder gedoe muziek maken</div>
+        </div>
+
+        <button id="btn-play" class="btn-play" title="Afspelen of stoppen (Spatiebalk)">
+          <svg id="icon-play" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+          <svg id="icon-stop" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+          <span id="label-play">Afspelen</span>
+        </button>
+      </div>
+
+      <!-- Tempo, Maten, Toonsoort, Metronoom, Galm -->
+      <div class="controls-cluster">
+        <!-- BPM + +/- + Tap -->
+        <div class="pill-box">
+          <button id="btn-bpm-minus" class="mini-btn" title="Langzamer">−</button>
+          <span class="bpm-display"><span id="bpm-val">112</span> BPM</span>
+          <input id="bpm-slider" type="range" min="60" max="160" value="112" style="width:74px" aria-label="Tempo BPM" />
+          <button id="btn-bpm-plus" class="mini-btn" title="Sneller">+</button>
+          <button id="btn-tap" class="mini-btn" title="Tik mee op de maat">Tap</button>
+        </div>
+
+        <!-- Loop-lengte: 2 of 4 maten -->
+        <div class="seg-group" role="group" aria-label="Loop lengte">
+          <button data-bars="2" class="seg-btn active">2 maten</button>
+          <button data-bars="4" class="seg-btn">4 maten</button>
+        </div>
+
+        <!-- Toonsoort -->
+        <div class="pill-box" title="Alle noten en toetsen blijven altijd zuiver in deze toonsoort">
+          <span style="color:var(--text-secondary)">Toonsoort:</span>
+          <select id="select-scale" class="styled-select">
+            <option value="C_maj">C Majeur</option>
+            <option value="A_min">A Mineur</option>
+            <option value="G_maj">G Majeur</option>
+            <option value="E_min">E Mineur</option>
+            <option value="D_min">D Mineur</option>
+            <option value="F_maj">F Majeur</option>
+          </select>
+        </div>
+
+        <!-- Metronoom & Galm -->
+        <button id="btn-metronome" class="toggle-chip" title="Metronoom aan/uit tijdens afspelen">
+          <span>🔔</span> Metronoom
+        </button>
+        <button id="btn-reverb" class="toggle-chip active" title="Ruimtelijke galm aan/uit">
+          <span>✨</span> Galm
+        </button>
+      </div>
+
+      <!-- Opslaan, Laden, WAV Export -->
+      <div class="controls-cluster">
+        <button id="btn-save-json" class="btn-ghost" title="Project opslaan als bestand">Opslaan</button>
+        <label class="btn-ghost" style="cursor:pointer" title="Projectbestand (.json) laden">
+          Laden
+          <input id="file-load-json" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+        <button id="btn-export-wav" class="btn-wav" title="Download jouw nummer als echt .WAV audiobestand">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download .WAV
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       2. HOOFDCONTENT
+       ========================================================================= -->
+  <main class="main-wrap">
+
+    <!-- Centrale startkaart -->
+    <section class="card hero-card">
+      <div class="hero-text">
+        <h2>Maak binnen 1 minuut je eigen track</h2>
+        <p>Upload of neurie een deuntje en zet het om in gitaar, bas, piano of drums — of speel direct zuivere noten in met je toetsenbord.</p>
+      </div>
+      <div class="hero-actions">
+        <button id="btn-open-audio-modal" class="btn-cta btn-cta-indigo">
+          🎤 Upload of Neurie Deuntje
+        </button>
+        <button id="btn-hero-kbd-rec" class="btn-cta btn-cta-rose">
+          🔴 Neem op met toetsenbord
+        </button>
+        <button id="btn-load-demo" class="btn-cta btn-cta-slate">
+          ⚡ Speel Demo
+        </button>
+      </div>
+    </section>
+
+    <!-- Sporenoverzicht -->
+    <section style="display:flex;flex-direction:column;gap:10px;">
+      <div class="section-head">
+        <h2 class="section-title">Jouw sporen (<span id="track-count">0</span>)</h2>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button id="btn-clear-project" class="mini-btn" style="background:transparent;color:var(--text-secondary);border:1px solid var(--border-subtle);" title="Alle sporen wissen">Leeg project</button>
+          <span id="playhead-badge" class="playhead-badge">Maat 1 · Tel 1</span>
+        </div>
+      </div>
+
+      <div id="tracks-list" class="tracks-list"></div>
+
+      <div id="empty-state" class="card hidden" style="padding:36px 20px;text-align:center;">
+        <div style="font-size:1.05rem;font-weight:800;margin-bottom:6px;">Nog geen sporen in je nummer</div>
+        <div style="font-size:0.84rem;color:var(--text-secondary);max-width:460px;margin:0 auto;">
+          Klik hieronder op <strong>+ Beat toevoegen</strong>, <strong>+ Opnemen (Toetsenbord)</strong> of upload een spraakmemo om te beginnen.
+        </div>
+      </div>
+    </section>
+
+    <!-- 1-Klik sporen toevoegen -->
+    <section class="card quick-add-card">
+      <div class="section-head" style="padding:0;">
+        <h2 class="section-title" style="color:var(--text-primary);font-size:0.88rem;text-transform:none;letter-spacing:0;">Met 1 klik sporen toevoegen</h2>
+        <span style="font-size:0.74rem;color:var(--text-secondary);">Past automatisch op jouw tempo &amp; toonsoort</span>
+      </div>
+      <div class="quick-add-grid">
+        <button id="btn-quick-beat" class="quick-btn q-beat">
+          <div class="quick-btn-title">🥁 + Beat toevoegen</div>
+          <div class="quick-btn-desc">10 drumgeluiden · Pop, Minneapolis 80s, Trap, House, Funk…</div>
+        </button>
+        <button id="btn-quick-bass" class="quick-btn q-bass">
+          <div class="quick-btn-title">🎸 + Slimme Bas</div>
+          <div class="quick-btn-desc">Volgt automatisch je melodiespoor of 80s Funk Synth Bass</div>
+        </button>
+        <button id="btn-quick-chords" class="quick-btn q-chords">
+          <div class="quick-btn-title">🎹 + Warme Akkoorden</div>
+          <div class="quick-btn-desc">Muzikale akkoordprogressie op piano, pad of gitaar</div>
+        </button>
+        <button id="btn-quick-prince" class="quick-btn q-prince">
+          <div class="quick-btn-title">💜 + Prince Synth (GR-700)</div>
+          <div class="quick-btn-desc">Direct het kwakende 80s gitaarsynth-geluid + live toetsenbord</div>
+        </button>
+        <button id="btn-quick-upload" class="quick-btn q-upload">
+          <div class="quick-btn-title">🎤 + Upload / Neurie</div>
+          <div class="quick-btn-desc">Zet spraakmemo of microfoon direct om in een instrument</div>
+        </button>
+        <button id="btn-quick-kbd" class="quick-btn q-record">
+          <div class="quick-btn-title">🔴 + Opnemen (Toetsenbord)</div>
+          <div class="quick-btn-desc">Nieuw spoor maken en direct zuiver inspelen met A t/m L</div>
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =========================================================================
+       3. ON-SCREEN TOETSENBORD & LIVE OPNAME DOCK (ONDERAAN)
+       ========================================================================= -->
+  <section id="keyboard-dock" class="keyboard-dock">
+    <div class="kbd-header">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+        <button id="btn-toggle-kbd" class="mini-btn" style="padding:7px 12px;background:#22304b;">
+          🎹 <span id="label-toggle-kbd">Open Toetsenbord (A–L)</span>
+        </button>
+
+        <div style="display:flex;align-items:center;gap:6px;font-size:0.78rem;">
+          <span style="color:var(--text-secondary);">Doelspoor:</span>
+          <select id="kbd-target-track" class="styled-select" style="background:var(--bg-elevated);padding:5px 9px;border-radius:8px;border:1px solid var(--border-subtle);"></select>
+        </div>
+
+        <!-- Octaaf Z / X -->
+        <div class="pill-box" style="padding:3px 7px;">
+          <button id="btn-kbd-oct-down" class="mini-btn" title="Octaaf omlaag (toets Z)">Z −</button>
+          <span style="font-size:0.74rem;padding:0 4px;">Oct <strong id="kbd-oct-val">4</strong></span>
+          <button id="btn-kbd-oct-up" class="mini-btn" title="Octaaf omhoog (toets X)">X +</button>
+        </div>
+      </div>
+
+      <!-- Opname-instellingen & Start Opname -->
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+        <div class="seg-group" title="Kies of nieuwe noten erbij komen of het spoor eerst wissen">
+          <button data-recmode="overdub" class="seg-btn active">Overdub</button>
+          <button data-recmode="replace" class="seg-btn">Wis &amp; opnieuw</button>
+        </div>
+
+        <button id="btn-kbd-record" class="btn-live-rec">
+          <span id="kbd-rec-dot" class="rec-dot"></span>
+          <span id="kbd-rec-label">Start opname</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="kbd-body">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.72rem;color:var(--text-secondary);">
+        <span>Speel met toetsen <strong>A t/m L</strong> of tik op de toetsen — alleen zuivere noten in <strong id="kbd-scale-name" style="color:var(--accent-sky)">C Majeur</strong>.</span>
+        <span id="kbd-rec-hint">Houd een toets langer in voor langere noten!</span>
+      </div>
+      <div id="kbd-keys-row" class="kbd-keys-row"></div>
+    </div>
+  </section>
+
+  <!-- Aftel-banner bij live toetsenbord opname -->
+  <div id="countdown-banner" class="countdown-banner hidden">
+    <div id="countdown-num" class="countdown-num">4</div>
+    <div id="countdown-sub" class="countdown-sub">Maak je klaar om te spelen…</div>
+  </div>
+
+  <!-- =========================================================================
+       4. MODAL: UPLOAD OF NEURIE EEN DEUNTJE
+       ========================================================================= -->
+  <div id="modal-audio" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <h3>🎤 Upload of Neurie een Deuntje</h3>
+          <p>Wij herkennen automatisch de toonhoogtes en het ritme en zetten het om in een instrument.</p>
+        </div>
+        <button data-close-modal="modal-audio" class="sq-btn">✕</button>
+      </div>
+
+      <!-- Tabs: Upload / Microfoon -->
+      <div class="seg-group" style="width:100%;">
+        <button id="tab-audio-upload" class="seg-btn active" style="flex:1;padding:8px;">📁 Upload audiobestand</button>
+        <button id="tab-audio-mic" class="seg-btn" style="flex:1;padding:8px;">🎙️ Neurie via microfoon</button>
+      </div>
+
+      <!-- Paneel A: Upload (Drag & Drop) -->
+      <div id="pane-audio-upload">
+        <div id="audio-dropzone" class="dropzone">
+          <div style="font-size:2rem;margin-bottom:8px;">🎵</div>
+          <div style="font-weight:800;font-size:0.95rem;margin-bottom:4px;">Sleep een spraakmemo of audiobestand hierheen</div>
+          <div style="font-size:0.78rem;color:var(--text-secondary);margin-bottom:14px;">Of klik om een bestand te kiezen (.mp3, .wav, .m4a, .ogg, .webm)</div>
+          <span class="mini-btn" style="padding:8px 16px;background:var(--accent-sky);color:#06131f;">Kies bestand</span>
+          <input id="input-audio-file" type="file" accept=".mp3,.wav,.m4a,.ogg,.webm,audio/*" class="hidden" />
+        </div>
+      </div>
+
+      <!-- Paneel B: Microfoon opname -->
+      <div id="pane-audio-mic" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div style="background:var(--bg-elevated);border-radius:14px;padding:18px;text-align:center;">
+          <div id="mic-countdown" class="hidden" style="font-size:3rem;font-weight:900;color:var(--accent-sky);line-height:1;margin-bottom:6px;">3</div>
+          <div id="mic-status" style="font-size:0.86rem;font-weight:700;margin-bottom:12px;">
+            Neemt <span id="mic-bars-info">2 maten</span> op (<span id="mic-sec-info">4.3</span> sec) op <span id="mic-bpm-info">112</span> BPM.
+          </div>
+          <div class="vu-track"><div id="mic-vu-fill" class="vu-fill"></div></div>
+          <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:var(--text-muted);margin-top:4px;">
+            <span>Stil</span><span>Volumemeter</span><span>Luid</span>
+          </div>
+          <div id="mic-progress-track" class="vu-track hidden" style="height:6px;margin-top:10px;">
+            <div id="mic-progress-fill" style="height:100%;width:0%;background:var(--accent-rose);transition:width 0.08s linear;"></div>
+          </div>
+        </div>
+
+        <label style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;background:var(--bg-elevated);font-size:0.8rem;font-weight:600;cursor:pointer;">
+          <span>Metronoom-tik tijdens opname</span>
+          <input id="mic-metro-check" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--accent-sky);" />
+        </label>
+
+        <div style="display:flex;gap:8px;">
+          <button id="btn-mic-start" class="btn-cta btn-cta-rose" style="flex:1;">🎙️ Start opname (3-2-1)</button>
+          <button id="btn-mic-stop" class="btn-cta hidden" style="flex:1;background:var(--accent-amber);color:#0b0f19;">⏹ Stop &amp; Analyseer</button>
+        </div>
+      </div>
+
+      <!-- Resultaat & Instrumentkeuze (zichtbaar na analyse) -->
+      <div id="pane-audio-result" class="hidden" style="display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--border-subtle);padding-top:14px;">
+        <div>
+          <span style="display:inline-block;padding:3px 8px;border-radius:6px;background:rgba(16,185,129,0.18);color:#34d399;font-size:0.7rem;font-weight:800;text-transform:uppercase;">Deuntje herkend!</span>
+          <p id="audio-result-summary" style="font-size:0.82rem;color:var(--text-secondary);margin:6px 0 0;line-height:1.45;"></p>
+        </div>
+
+        <div id="convert-inst-grid" class="inst-pick-grid"></div>
+
+        <div style="display:flex;gap:8px;margin-top:4px;">
+          <button id="btn-preview-conv" class="btn-ghost" style="padding:11px 16px;">▶ Beluister</button>
+          <button id="btn-apply-conv" class="btn-play" style="flex:1;justify-content:center;">Voeg toe als nieuw spoor</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       5. MODAL: PRESET KIEZER (BEATS, SLIMME BAS, AKKOORDEN)
+       ========================================================================= -->
+  <div id="modal-presets" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <h3 id="preset-title">Kies een stijl</h3>
+          <p id="preset-sub">Klik op een optie om direct toe te voegen aan jouw nummer.</p>
+        </div>
+        <button data-close-modal="modal-presets" class="sq-btn">✕</button>
+      </div>
+
+      <label id="preset-replace-row" class="hidden" style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:10px;background:var(--bg-elevated);font-size:0.78rem;font-weight:600;cursor:pointer;">
+        <input id="preset-replace-check" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--accent-sky);" />
+        <span id="preset-replace-text">Vervang bestaand spoor</span>
+      </label>
+
+      <div id="preset-grid" class="preset-grid"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       6. MODAL: BEVESTIG LEEG PROJECT
+       ========================================================================= -->
+  <div id="modal-confirm-clear" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:400px;">
+      <div class="modal-head">
+        <div>
+          <h3>Alle sporen wissen?</h3>
+          <p>Je begint dan opnieuw met een helemaal leeg project.</p>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button data-close-modal="modal-confirm-clear" class="btn-ghost">Annuleren</button>
+        <button id="btn-confirm-clear-ok" class="btn-cta btn-cta-rose" style="padding:9px 16px;">Ja, maak leeg</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LAAD-OVERLAY -->
+  <div id="busy-overlay" class="modal-backdrop hidden" style="z-index:90;">
+    <div style="background:var(--bg-surface);border:1px solid var(--border-strong);padding:18px 24px;border-radius:16px;display:flex;align-items:center;gap:14px;box-shadow:0 16px 40px rgba(0,0,0,0.5);">
+      <div class="spinner"></div>
+      <span id="busy-text" style="font-weight:700;font-size:0.9rem;">Bezig…</span>
+    </div>
+  </div>
+
+  <!-- TOASTS -->
+  <div id="toast-stack" class="toast-stack"></div>
+
+  <!-- =========================================================================
+       JAVASCRIPT ENGINE (100% ZELFSTANDIG, GEEN EXTERNE BIBLIOTHEKEN)
+       ========================================================================= -->
+  <script>
+    (() => {
+      'use strict';
+
+      // =======================================================================
+      // 1. MUZIEKTHEORIE, TOONSOORTEN & INSTRUMENTEN
+      // =======================================================================
+      const STORAGE_KEY = 'simpelstudio_pro_v2';
+      const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+      const KBD_LETTERS = ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'];
+
+      const SCALES = {
+        C_maj: { id: 'C_maj', name: 'C Majeur', root: 0, type: 'maj', intervals: [0, 2, 4, 5, 7, 9, 11] },
+        A_min: { id: 'A_min', name: 'A Mineur', root: 9, type: 'min', intervals: [0, 2, 3, 5, 7, 8, 10] },
+        G_maj: { id: 'G_maj', name: 'G Majeur', root: 7, type: 'maj', intervals: [0, 2, 4, 5, 7, 9, 11] },
+        E_min: { id: 'E_min', name: 'E Mineur', root: 4, type: 'min', intervals: [0, 2, 3, 5, 7, 8, 10] },
+        D_min: { id: 'D_min', name: 'D Mineur', root: 2, type: 'min', intervals: [0, 2, 3, 5, 7, 8, 10] },
+        F_maj: { id: 'F_maj', name: 'F Majeur', root: 5, type: 'maj', intervals: [0, 2, 4, 5, 7, 9, 11] },
+      };
+
+      const INSTRUMENTS = {
+        gr700:        { id: 'gr700',        name: 'Quacky Guitar Synth (GR-700)', icon: '💜', color: '#c084fc', bg: 'rgba(168,85,247,0.22)', text: '#e9d5ff', isPrince: true },
+        parade_stabs: { id: 'parade_stabs', name: '80s Synth Stabs (Parade)',     icon: '⚡', color: '#d946ef', bg: 'rgba(217,70,239,0.22)', text: '#f5d0fe', isPrince: true },
+        funk_bass80s: { id: 'funk_bass80s', name: '80s Funk Synth Bass',          icon: '🕺', color: '#a855f7', bg: 'rgba(147,51,234,0.24)', text: '#d8b4fe', isPrince: true, isBass: true },
+        high_mod80s:  { id: 'high_mod80s',  name: 'High Mod Synth (80s Lead)',    icon: '✨', color: '#e879f9', bg: 'rgba(232,121,249,0.2)', text: '#fae8ff', isPrince: true, isHigh: true },
+        eguitar:      { id: 'eguitar',      name: 'Elektrische Gitaar',           icon: '⚡', color: '#f59e0b', bg: 'rgba(245,158,11,0.18)', text: '#fcd34d' },
+        aguitar:      { id: 'aguitar',      name: 'Akoestische Gitaar',           icon: '🪕', color: '#10b981', bg: 'rgba(16,185,129,0.18)', text: '#6ee7b7' },
+        bass:         { id: 'bass',         name: 'Basgitaar',                    icon: '🎸', color: '#8b5cf6', bg: 'rgba(139,92,246,0.2)',  text: '#c4b5fd', isBass: true },
+        piano:        { id: 'piano',        name: 'Piano / Rhodes',               icon: '🎹', color: '#38bdf8', bg: 'rgba(56,189,248,0.18)', text: '#7dd3fc' },
+        synth:        { id: 'synth',        name: 'Lead Synth',                   icon: '🎛️', color: '#ec4899', bg: 'rgba(236,72,153,0.18)', text: '#f9a8d4' },
+        pad:          { id: 'pad',          name: 'Warme Pad',                    icon: '☁️', color: '#14b8a6', bg: 'rgba(20,184,166,0.18)', text: '#5eead4' },
+        drums:        { id: 'drums',        name: 'Drums',                        icon: '🥁', color: '#f43f5e', bg: 'rgba(244,63,94,0.18)',  text: '#fda4af' },
+      };
+
+      // 10 volledig gesynthetiseerde drumgeluiden
+      const DRUM_KIT = [
+        { id: 36, name: 'Kick',            color: '#f43f5e' },
+        { id: 35, name: '808 Sub-Kick',    color: '#e11d48' },
+        { id: 38, name: 'Snare',           color: '#f59e0b' },
+        { id: 39, name: 'Clap',            color: '#d946ef' },
+        { id: 42, name: 'Gesloten Hi-Hat', color: '#38bdf8' },
+        { id: 46, name: 'Open Hi-Hat',     color: '#0ea5e9' },
+        { id: 45, name: 'Tom',             color: '#fb923c' },
+        { id: 37, name: 'Rimshot',         color: '#a3e635' },
+        { id: 70, name: 'Shaker',          color: '#2dd4bf' },
+        { id: 49, name: 'Crash / Cymbal',  color: '#facc15' },
+      ];
+
+      const midiToFreq = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
+      const midiToName = (midi) => `${NOTE_NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
+
+      function getScalePitchClasses(scaleId) {
+        const sc = SCALES[scaleId] || SCALES.C_maj;
+        return sc.intervals.map((iv) => (sc.root + iv) % 12);
+      }
+
+      // Genereert `count` opeenvolgende noten in de gekozen toonsoort vanaf baseOctave
+      function getScaleSequence(scaleId, baseOctave = 4, count = 9) {
+        const sc = SCALES[scaleId] || SCALES.C_maj;
+        const startMidi = (baseOctave + 1) * 12 + sc.root;
+        const out = [];
+        for (let i = 0; i < count; i++) {
+          const octAdd = Math.floor(i / 7) * 12;
+          const deg = i % 7;
+          out.push(startMidi + octAdd + sc.intervals[deg]);
+        }
+        return out;
+      }
+
+      function snapMidiToScale(rawMidi, scaleId) {
+        const pcs = getScalePitchClasses(scaleId);
+        const rounded = Math.round(rawMidi);
+        let best = rounded;
+        let bestDist = 99;
+        for (let m = rounded - 2; m <= rounded + 2; m++) {
+          const pc = ((m % 12) + 12) % 12;
+          if (pcs.includes(pc)) {
+            const d = Math.abs(rawMidi - m);
+            if (d < bestDist) {
+              bestDist = d;
+              best = m;
+            }
+          }
+        }
+        return best;
+      }
+
+      function getChordProgression(scaleId, style = 'pop') {
+        const sc = SCALES[scaleId] || SCALES.C_maj;
+        const seq = getScaleSequence(scaleId, 3, 14); // 2 octaven toonladder vanaf oct 3
+        const triad = (deg) => [seq[deg], seq[deg + 2], seq[deg + 4]];
+        const seventh = (deg) => [seq[deg], seq[deg + 2], seq[deg + 4], seq[deg + 6]];
+
+        if (sc.type === 'maj') {
+          if (style === 'pop') return [triad(0), triad(4), triad(5), triad(3)];     // I - V - vi - IV
+          if (style === 'emotional') return [triad(5), triad(3), triad(0), triad(4)]; // vi - IV - I - V
+          if (style === 'lofi') return [seventh(1), seventh(4), seventh(0), seventh(5)]; // ii7 - V7 - Imaj7 - vi7
+          return [triad(3), triad(4), triad(5), triad(0)];                           // IV - V - vi - I
+        } else {
+          if (style === 'pop') return [triad(0), triad(5), triad(2), triad(6)];     // i - VI - III - VII
+          if (style === 'emotional') return [triad(0), triad(3), triad(5), triad(4)]; // i - iv - VI - v
+          if (style === 'lofi') return [seventh(0), seventh(3), seventh(5), seventh(6)];
+          return [triad(5), triad(6), triad(0), triad(2)];
+        }
+      }
+
+      // =======================================================================
+      // 2. WEB AUDIO SYNTHESIZER ENGINE (7 MELODISCH + 10 DRUMS + GALM/LIMITER)
+      // =======================================================================
+      function buildReverbImpulse(ctx, seconds = 2.0, decay = 2.7) {
+        const rate = ctx.sampleRate;
+        const len = Math.floor(rate * seconds);
+        const buf = ctx.createBuffer(2, len, rate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = buf.getChannelData(ch);
+          for (let i = 0; i < len; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+          }
+        }
+        return buf;
+      }
+
+      function buildDriveCurve(amount = 24) {
+        const n = 2048;
+        const curve = new Float32Array(n);
+        const deg = Math.PI / 180;
+        for (let i = 0; i < n; i++) {
+          const x = (i * 2) / n - 1;
+          curve[i] = ((3 + amount) * x * 20 * deg) / (Math.PI + amount * Math.abs(x));
+        }
+        return curve;
+      }
+
+      class SoundEngine {
+        constructor(ctx, reverbEnabled = true) {
+          this.ctx = ctx;
+          this.lastGr700Freq = null;
+          this.lastGr700Time = -10;
+
+          // Master Limiter / Compressor tegen clipping
+          this.compressor = ctx.createDynamicsCompressor();
+// ... existing code ... -->
+          this.masterGain.connect(this.compressor);
+          this.reverbSend.connect(this.convolver);
+          this.convolver.connect(this.reverbLP);
+          this.reverbLP.connect(this.compressor);
+
+          // 80s Chorus-bus (LFO-gemoduleerde korte delay, werkt ook in OfflineAudioContext)
+          this.chorusSend = ctx.createGain();
+          this.chorusDelay = ctx.createDelay(0.06);
+          this.chorusDelay.delayTime.value = 0.018;
+          this.chorusLfo = ctx.createOscillator();
+          this.chorusLfo.type = 'sine';
+          this.chorusLfo.frequency.value = 1.45;
+          this.chorusLfoDepth = ctx.createGain();
+          this.chorusLfoDepth.gain.value = 0.0042;
+          this.chorusWet = ctx.createGain();
+          this.chorusWet.gain.value = 0.45;
+
+          this.chorusLfo.connect(this.chorusLfoDepth);
+          this.chorusLfoDepth.connect(this.chorusDelay.delayTime);
+          this.chorusSend.connect(this.chorusDelay);
+          this.chorusDelay.connect(this.chorusWet);
+          this.chorusWet.connect(this.compressor);
+          this.chorusLfo.start(0);
+
+          // 80s Slapback Delay-bus (subtiele ritmische echo)
+          this.delaySend = ctx.createGain();
+          this.delayNode = ctx.createDelay(0.5);
+          this.delayNode.delayTime.value = 0.145;
+          this.delayFilter = ctx.createBiquadFilter();
+          this.delayFilter.type = 'lowpass';
+          this.delayFilter.frequency.value = 2600;
+          this.delayFeedback = ctx.createGain();
+          this.delayFeedback.gain.value = 0.24;
+          this.delayWet = ctx.createGain();
+          this.delayWet.gain.value = 0.34;
+
+          this.delaySend.connect(this.delayNode);
+          this.delayNode.connect(this.delayFilter);
+          this.delayFilter.connect(this.delayWet);
+          this.delayFilter.connect(this.delayFeedback);
+          this.delayFeedback.connect(this.delayNode);
+          this.delayWet.connect(this.compressor);
+
+          this.compressor.connect(ctx.destination);
+
+          this.noiseBuffer = this.createNoiseBuffer(1.5);
+          this.driveCurve = buildDriveCurve(24);
+          this.setReverb(reverbEnabled);
+        }
+
+        createNoiseBuffer(sec) {
+          const len = Math.floor(this.ctx.sampleRate * sec);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+          return buf;
+        }
+
+        setReverb(enabled) {
+          this.reverbSend.gain.setValueAtTime(enabled ? 0.24 : 0.0, this.ctx.currentTime);
+        }
+
+        route(node, volume = 0.8, reverbAmt = 0.5, fx = null) {
+          const g = this.ctx.createGain();
+          g.gain.value = volume;
+          node.connect(g);
+          g.connect(this.masterGain);
+          if (reverbAmt > 0) {
+            const rv = this.ctx.createGain();
+            rv.gain.value = reverbAmt;
+            g.connect(rv);
+            rv.connect(this.reverbSend);
+          }
+          if (fx && fx.chorus > 0) {
+            const ch = this.ctx.createGain();
+            ch.gain.value = fx.chorus;
+            g.connect(ch);
+            ch.connect(this.chorusSend);
+          }
+          if (fx && fx.delay > 0) {
+            const dl = this.ctx.createGain();
+            dl.gain.value = fx.delay;
+            g.connect(dl);
+            dl.connect(this.delaySend);
+          }
+          return g;
+        }
+
+        playNote(instrument, midi, time, duration = 0.28, volume = 0.8) {
+          if (instrument === 'drums') {
+            this.playDrum(midi, time, volume);
+            return;
+          }
+          const freq = midiToFreq(midi);
+          switch (instrument) {
+            case 'gr700':        this.playGr700(freq, time, duration, volume); break;
+            case 'parade_stabs': this.playParadeStabs(freq, time, duration, volume); break;
+            case 'funk_bass80s': this.playFunkBass80s(freq, time, duration, volume); break;
+            case 'high_mod80s':  this.playHighMod80s(freq, time, duration, volume); break;
+            case 'eguitar':      this.playElectricGuitar(freq, time, duration, volume); break;
+            case 'aguitar':      this.playAcousticGuitar(freq, time, duration, volume); break;
+            case 'bass':         this.playBass(freq, time, duration, volume); break;
+            case 'piano':        this.playPiano(freq, time, duration, volume); break;
+            case 'synth':        this.playSynth(freq, time, duration, volume); break;
+            case 'pad':          this.playPad(freq, time, duration, volume); break;
+            default:             this.playPiano(freq, time, duration, volume);
+          }
+        }
+
+        // =====================================================================
+        // PRINCE / 80s MINNEAPOLIS SYNTHESIZERS ('GIRLS & BOYS' / PARADE)
+        // =====================================================================
+
+        // A. QUACKY GUITAR SYNTH (ROLAND G-707 + GR-700)
+        // Sawtooth + licht ontstemde square, hoge filter-Q (12.5), snelle kwak-envelope,
+        // portamento-glide tussen noten (of lichte pitch-scoop), chorus & 80s slapback-delay.
+        playGr700(freq, time, dur, vol) {
+          const ctx = this.ctx;
+          const o1 = ctx.createOscillator();
+          const o2 = ctx.createOscillator();
+          o1.type = 'sawtooth';
+          o2.type = 'square';
+
+          // Portamento tussen opeenvolgende noten of subtiele pitch-scoop bij aanslag
+          const canGlide = this.lastGr700Freq && (time - this.lastGr700Time) > 0 && (time - this.lastGr700Time) < 1.1;
+          const startFreq = canGlide ? this.lastGr700Freq : freq * 0.93;
+          const glideTime = canGlide ? 0.048 : 0.026;
+
+          o1.frequency.setValueAtTime(startFreq, time);
+          o1.frequency.exponentialRampToValueAtTime(freq, time + glideTime);
+          o2.frequency.setValueAtTime(startFreq * 1.004, time);
+          o2.frequency.exponentialRampToValueAtTime(freq * 1.004, time + glideTime);
+
+          this.lastGr700Freq = freq;
+          this.lastGr700Time = time;
+
+          const g1 = ctx.createGain(); g1.gain.value = 0.62;
+          const g2 = ctx.createGain(); g2.gain.value = 0.34;
+
+          // Resonant low-pass filter met snelle, scherpe 'eendenkwak'-envelope
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.Q.value = 12.5;
+          lp.frequency.setValueAtTime(520, time);
+          lp.frequency.exponentialRampToValueAtTime(3250, time + 0.018);
+          lp.frequency.exponentialRampToValueAtTime(420, time + Math.min(0.18, Math.max(0.11, dur * 0.65)));
+
+          // Lichte nasale mid-piek voor extra GR-700 karakter
+          const nasal = ctx.createBiquadFilter();
+          nasal.type = 'peaking';
+          nasal.frequency.value = 1350;
+          nasal.Q.value = 2.0;
+          nasal.gain.value = 4.5;
+
+          const env = ctx.createGain();
+          const relEnd = time + Math.max(0.22, dur + 0.12);
+          env.gain.setValueAtTime(0.0001, time);
+          env.gain.linearRampToValueAtTime(0.46, time + 0.008);
+          env.gain.exponentialRampToValueAtTime(0.24, time + Math.min(0.14, dur));
+          env.gain.exponentialRampToValueAtTime(0.0001, relEnd);
+
+          o1.connect(g1); o2.connect(g2);
+          g1.connect(lp); g2.connect(lp);
+          lp.connect(nasal); nasal.connect(env);
+
+          this.route(env, vol, 0.35, { chorus: 0.65, delay: 0.45 });
+
+          const stopAt = relEnd + 0.03;
+          o1.start(time); o2.start(time);
+          o1.stop(stopAt); o2.stop(stopAt);
+        }
+
+        // B. 80s SYNTH STABS (PARADE)
+        // Korte, felle achtergrond-stabs met 2 licht ontstemde sawtooth-oscillatoren,
+        // snappy resonant low-pass (~140ms decay) en lichte chorus.
+        playParadeStabs(freq, time, dur, vol) {
+          const ctx = this.ctx;
+          const o1 = ctx.createOscillator();
+          const o2 = ctx.createOscillator();
+          o1.type = 'sawtooth';
+          o2.type = 'sawtooth';
+          o1.frequency.setValueAtTime(freq, time);
+          o2.frequency.setValueAtTime(freq, time);
+          o1.detune.setValueAtTime(-9, time);
+          o2.detune.setValueAtTime(9, time);
+
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.Q.value = 5.5;
+          lp.frequency.setValueAtTime(Math.min(6200, freq * 11), time);
+          lp.frequency.exponentialRampToValueAtTime(Math.max(480, freq * 1.4), time + 0.14);
+
+          const env = ctx.createGain();
+          const stabDur = Math.min(0.26, Math.max(0.15, dur * 0.75));
+          env.gain.setValueAtTime(0.0001, time);
+          env.gain.linearRampToValueAtTime(0.44, time + 0.005);
+          env.gain.exponentialRampToValueAtTime(0.0001, time + stabDur);
+
+          o1.connect(lp); o2.connect(lp);
+          lp.connect(env);
+          this.route(env, vol, 0.4, { chorus: 0.55, delay: 0.15 });
+
+          const stopAt = time + stabDur + 0.03;
+          o1.start(time); o2.start(time);
+          o1.stop(stopAt); o2.stop(stopAt);
+        }
+
+        // C. 80s FUNK SYNTH BASS
+        // Sawtooth + sub-square (1 octaaf lager), pittige resonant filter-envelope ('bwow')
+        // en lichte verzadiging (waveshaper) voor strakke jaren-80 punch.
+        playFunkBass80s(freq, time, dur, vol) {
+          const ctx = this.ctx;
+          const main = ctx.createOscillator();
+          const sub = ctx.createOscillator();
+          main.type = 'sawtooth';
+          sub.type = 'square';
+          main.frequency.setValueAtTime(freq, time);
+          sub.frequency.setValueAtTime(freq * 0.5, time); // 1 octaaf lager
+
+          const gMain = ctx.createGain(); gMain.gain.value = 0.62;
+          const gSub = ctx.createGain(); gSub.gain.value = 0.42;
+
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.Q.value = 6.5;
+          lp.frequency.setValueAtTime(Math.max(160, freq * 1.5), time);
+          lp.frequency.exponentialRampToValueAtTime(Math.min(2200, freq * 12), time + 0.02);
+          lp.frequency.exponentialRampToValueAtTime(Math.max(210, freq * 2.2), time + 0.16);
+
+          const shaper = ctx.createWaveShaper();
+          shaper.curve = this.driveCurve;
+          shaper.oversample = '2x';
+
+          const env = ctx.createGain();
+          const endAt = time + Math.max(0.2, dur + 0.1);
+          env.gain.setValueAtTime(0.0001, time);
+          env.gain.linearRampToValueAtTime(0.58, time + 0.008);
+          env.gain.exponentialRampToValueAtTime(0.36, time + Math.min(0.12, dur));
+          env.gain.exponentialRampToValueAtTime(0.0001, endAt);
+
+          main.connect(gMain); sub.connect(gSub);
+          gMain.connect(lp); gSub.connect(lp);
+          lp.connect(shaper); shaper.connect(env);
+          this.route(env, vol, 0, { chorus: 0.12 }); // Strak en punchy
+
+          const stopAt = endAt + 0.03;
+          main.start(time); sub.start(time);
+          main.stop(stopAt); sub.stop(stopAt);
+        }
+
+        // D. HIGH MOD SYNTH (80s LEAD)
+        // Hoge, dunne achtergrond-synth met smalle pulse/saw, high-pass filter,
+        // LFO-vibrato + bewegende filtermodulatie en subtiele delay.
+        playHighMod80s(freq, time, dur, vol) {
+          const ctx = this.ctx;
+          const osc = ctx.createOscillator();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, time);
+
+          // LFO 1: Vibrato op toonhoogte
+          const vib = ctx.createOscillator();
+          vib.type = 'sine';
+          vib.frequency.setValueAtTime(5.6, time);
+          const vibGain = ctx.createGain();
+          vibGain.gain.setValueAtTime(freq * 0.012, time);
+          vib.connect(vibGain);
+          vibGain.connect(osc.frequency);
+
+          // High-pass filter voor ijl, dun jaren-80 achtergrondkarakter
+          const hp = ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.setValueAtTime(680, time);
+
+          // Bewegend resonant bandpass/lowpass-filter via LFO 2
+          const modFilter = ctx.createBiquadFilter();
+          modFilter.type = 'bandpass';
+          modFilter.Q.value = 3.2;
+          modFilter.frequency.setValueAtTime(Math.min(5200, freq * 2.2), time);
+
+          const fLfo = ctx.createOscillator();
+          fLfo.type = 'triangle';
+          fLfo.frequency.setValueAtTime(3.4, time);
+          const fLfoGain = ctx.createGain();
+          fLfoGain.gain.setValueAtTime(950, time);
+          fLfo.connect(fLfoGain);
+          fLfoGain.connect(modFilter.frequency);
+
+          const env = ctx.createGain();
+          const endAt = time + Math.max(0.28, dur + 0.24);
+          env.gain.setValueAtTime(0.0001, time);
+          env.gain.linearRampToValueAtTime(0.38, time + 0.025);
+          env.gain.exponentialRampToValueAtTime(0.24, time + Math.max(0.14, dur * 0.75));
+          env.gain.exponentialRampToValueAtTime(0.0001, endAt);
+
+          osc.connect(hp);
+          hp.connect(modFilter);
+          modFilter.connect(env);
+          this.route(env, vol, 0.7, { chorus: 0.35, delay: 0.55 });
+
+          const stopAt = endAt + 0.04;
+          osc.start(time); vib.start(time); fLfo.start(time);
+          osc.stop(stopAt); vib.stop(stopAt); fLfo.stop(stopAt);
+        }
+
+        // 1. ELEKTRISCHE GITAAR
+        playElectricGuitar(freq, time, dur, vol) {
+          const ctx = this.ctx;
+          const o1 = ctx.createOscillator();
+          const o2 = ctx.createOscillator();
+          o1.type = 'sawtooth';
+          o2.type = 'triangle';
+          o1.frequency.setValueAtTime(freq, time);
+          o2.frequency.setValueAtTime(freq * 1.003, time);
+
+          const mix = ctx.createGain();
+          mix.gain.value = 0.5;
+          const shaper = ctx.createWaveShaper();
+          shaper.curve = this.driveCurve;
+          shaper.oversample = '2x';
+
+          const cab = ctx.createBiquadFilter();
+          cab.type = 'lowpass';
+          cab.frequency.setValueAtTime(Math.min(4400, freq * 7.5), time);
+          cab.frequency.exponentialRampToValueAtTime(Math.max(900, freq * 2.3), time + dur + 0.16);
+          cab.Q.value = 1.5;
+
+          const env = ctx.createGain();
+          env.gain.setValueAtTime(0.0001, time);
+          env.gain.linearRampToValueAtTime(0.42, time + 0.008);
+          env.gain.exponentialRampToValueAtTime(0.2, time + Math.min(0.14, dur));
+          env.gain.exponentialRampToValueAtTime(0.0001, time + Math.max(0.25, dur + 0.22));
+
+          o1.connect(mix); o2.connect(mix);
+          mix.connect(shaper); shaper.connect(cab); cab.connect(env);
+          this.route(env, vol, 0.7);
+
+          const stopAt = time + Math.max(0.28, dur + 0.25);
+          o1.start(time); o2.start(time);
+          o1.stop(stopAt); o2.stop(stopAt);
+        }
+
+        // 2. AKOESTISCHE GITAAR
+        playAcousticGuitar(freq, time, dur, vol) {
+          const ctx = this.ctx;
+          const o1 = ctx.createOscillator();
+          const o2 = ctx.createOscillator();
+          o1.type = 'triangle';
+          o2.type = 'sawtooth';
+          o1.frequency.setValueAtTime(freq, time);
+          o2.frequency.setValueAtTime(freq * 2, time);
+
+          const g1 = ctx.createGain(); g1.gain.value = 0.75;
+          const g2 = ctx.createGain(); g2.gain.value = 0.16;
+
+          const body = ctx.createBiquadFilter();
+          body.type = 'peaking';
+          body.frequency.value = 230;
+          body.gain.value = 5;
+
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(5000, time);
+          lp.frequency.exponentialRampToValueAtTime(1050, time + Math.max(0.32, dur + 0.25));
+
+          const env = ctx.createGain();
+          env.gain.setValueAtTime(0.0001, time);
+          env.gain.linearRampToValueAtTime(0.55, time + 0.006);
+          env.gain.exponentialRampToValueAtTime(0.16, time + 0.18);
+          env.gain.exponentialRampToValueAtTime(0.0001, time + Math.max(0.38, dur + 0.35));
+
+          o1.connect(g1); o2.connect(g2);
+          g1.connect(body); g2.connect(body);
+          body.connect(lp); lp.connect(env);
+          this.route(env, vol, 0.65);
+
+          // Plectrum aanslag
+          const pluck = ctx.createBufferSource();
+          pluck.buffer = this.noiseBuffer;
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass'; bp.frequency.value = 2900;
+          const pEnv = ctx.createGain();
+          pEnv.gain.setValueAtTime(0.16, time);
+          pEnv.gain.exponentialRampToValueAtTime(0.0001, time + 0.02);
+          pluck.connect(bp); bp.connect(pEnv);
+          this.route(pEnv, vol, 0);
+
+          const stopAt = time + Math.max(0.42, dur + 0.38);
+          o1.start(time); o2.start(time); pluck.start(time);
+          o1.stop(stopAt); o2.stop(stopAt); pluck.stop(time + 0.025);
+        }
+
+        // 3. BASGITAAR
+        playBass(freq, time, dur, vol) {
+          const ctx = this.ctx;
+          const sub = ctx.createOscillator();
+          const body = ctx.createOscillator();
+          sub.type = 'sine';
+          body.type = 'sawtooth';
+          sub.frequency.setValueAtTime(freq, time);
+          body.frequency.setValueAtTime(freq, time);
+
+          const gSub = ctx.createGain(); gSub.gain.value = 0.68;
+          const gBody = ctx.createGain(); gBody.gain.value = 0.34;
+
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(Math.min(1150, freq * 8), time);
+          lp.frequency.exponentialRampToValueAtTime(Math.max(220, freq * 2.4), time + 0.16);
+          lp.Q.value = 2.0;
+
+          const env = ctx.createGain();
+          env.gain.setValueAtTime(0.0001, time);
+          env.gain.linearRampToValueAtTime(0.72, time + 0.01);
+          env.gain.exponentialRampToValueAtTime(0.46, time + Math.min(0.12, dur));
+          env.gain.exponentialRampToValueAtTime(0.0001, time + Math.max(0.2, dur + 0.12));
+
+          sub.connect(gSub); gSub.connect(env);
+          body.connect(gBody); gBody.connect(lp); lp.connect(env);
+          this.route(env, vol, 0); // Bas altijd strak en droog
+
+          const stopAt = time + Math.max(0.22, dur + 0.15);
+          sub.start(time); body.start(time);
+          sub.stop(stopAt); body.stop(stopAt);
+        }
+
+        // 4. PIANO / RHODES
+        playPiano(freq, time, dur, vol) {
+          const ctx = this.ctx;
+          const carrier = ctx.createOscillator();
+          const mod = ctx.createOscillator();
+          carrier.type = 'sine';
+          mod.type = 'sine';
+          carrier.frequency.setValueAtTime(freq, time);
+          mod.frequency.setValueAtTime(freq * 2, time);
+
+          const modGain = ctx.createGain();
+          modGain.gain.setValueAtTime(freq * 1.35, time);
+          modGain.gain.exponentialRampToValueAtTime(0.01, time + 0.28);
+
+          const env = ctx.createGain();
+          env.gain.setValueAtTime(0.0001, time);
+          env.gain.linearRampToValueAtTime(0.46, time + 0.009);
+          env.gain.exponentialRampToValueAtTime(0.22, time + Math.max(0.2, dur * 0.7));
+          env.gain.exponentialRampToValueAtTime(0.0001, time + Math.max(0.4, dur + 0.35));
+
+          mod.connect(modGain);
+          modGain.connect(carrier.frequency);
+          carrier.connect(env);
+          this.route(env, vol, 0.8);
+
+          const stopAt = time + Math.max(0.44, dur + 0.38);
+          carrier.start(time); mod.start(time);
+          carrier.stop(stopAt); mod.stop(stopAt);
+        }
+
+        // 5. LEAD SYNTH
+        playSynth(freq, time, dur, vol) {
+          const ctx = this.ctx;
+          const o1 = ctx.createOscillator();
+          const o2 = ctx.createOscillator();
+          o1.type = 'sawtooth'; o2.type = 'sawtooth';
+          o1.frequency.setValueAtTime(freq, time);
+          o2.frequency.setValueAtTime(freq, time);
+          o1.detune.setValueAtTime(-8, time);
+          o2.detune.setValueAtTime(8, time);
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(Math.min(5400, freq * 8), time);
+          filter.frequency.exponentialRampToValueAtTime(Math.max(700, freq * 2.2), time + Math.max(0.18, dur));
+          filter.Q.value = 3.0;
+
+          const env = ctx.createGain();
+          env.gain.setValueAtTime(0.0001, time);
+          env.gain.linearRampToValueAtTime(0.34, time + 0.014);
+          env.gain.exponentialRampToValueAtTime(0.22, time + Math.max(0.12, dur * 0.75));
+          env.gain.exponentialRampToValueAtTime(0.0001, time + Math.max(0.22, dur + 0.18));
+
+          o1.connect(filter); o2.connect(filter);
+          filter.connect(env);
+          this.route(env, vol, 0.85);
+
+          const stopAt = time + Math.max(0.25, dur + 0.22);
+          o1.start(time); o2.start(time);
+          o1.stop(stopAt); o2.stop(stopAt);
+        }
+
+        // 6. WARME PAD
+        playPad(freq, time, dur, vol) {
+          const ctx = this.ctx;
+          const detunes = [-10, 0, 10];
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(1550, time);
+          lp.Q.value = 0.8;
+
+          const env = ctx.createGain();
+          const attack = Math.min(0.16, dur * 0.45);
+          const totalDur = Math.max(0.55, dur + 0.48);
+          env.gain.setValueAtTime(0.0001, time);
+          env.gain.linearRampToValueAtTime(0.22, time + attack);
+          env.gain.setValueAtTime(0.2, time + Math.max(attack + 0.05, dur));
+          env.gain.exponentialRampToValueAtTime(0.0001, time + totalDur);
+
+          lp.connect(env);
+          this.route(env, vol, 1.15);
+
+          detunes.forEach((dt, idx) => {
+            const osc = ctx.createOscillator();
+            osc.type = idx === 1 ? 'triangle' : 'sawtooth';
+            osc.frequency.setValueAtTime(freq, time);
+            osc.detune.setValueAtTime(dt, time);
+            osc.connect(lp);
+            osc.start(time);
+            osc.stop(time + totalDur + 0.04);
+          });
+        }
+
+        // 7. UITGEBREIDE 10-DELIGE DRUMSYNTHESIZER
+        playDrum(id, time, vol) {
+          const ctx = this.ctx;
+
+          if (id === 36) {
+            // 1. KICK (punchy)
+            const osc = ctx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(160, time);
+            osc.frequency.exponentialRampToValueAtTime(44, time + 0.11);
+            const env = ctx.createGain();
+            env.gain.setValueAtTime(0.95, time);
+            env.gain.exponentialRampToValueAtTime(0.0001, time + 0.3);
+            osc.connect(env);
+            this.route(env, vol, 0);
+            osc.start(time); osc.stop(time + 0.32);
+          } else if (id === 35) {
+            // 2. 808 SUB-KICK (diepe hip-hop/trap sub-bass)
+            const osc = ctx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(98, time);
+            osc.frequency.exponentialRampToValueAtTime(36, time + 0.13);
+            const shaper = ctx.createWaveShaper();
+            shaper.curve = this.driveCurve;
+            const lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass'; lp.frequency.value = 180;
+            const env = ctx.createGain();
+            env.gain.setValueAtTime(0.92, time);
+            env.gain.exponentialRampToValueAtTime(0.45, time + 0.18);
+            env.gain.exponentialRampToValueAtTime(0.0001, time + 0.58);
+            osc.connect(shaper); shaper.connect(lp); lp.connect(env);
+            this.route(env, vol, 0);
+            osc.start(time); osc.stop(time + 0.62);
+          } else if (id === 38) {
+            // 3. SNARE
+            const noise = ctx.createBufferSource();
+            noise.buffer = this.noiseBuffer;
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass'; hp.frequency.value = 1150;
+            const nEnv = ctx.createGain();
+            nEnv.gain.setValueAtTime(0.55, time);
+            nEnv.gain.exponentialRampToValueAtTime(0.0001, time + 0.18);
+            noise.connect(hp); hp.connect(nEnv);
+            this.route(nEnv, vol, 0.5);
+
+            const body = ctx.createOscillator();
+            body.type = 'triangle';
+            body.frequency.setValueAtTime(195, time);
+            body.frequency.exponentialRampToValueAtTime(112, time + 0.08);
+            const bEnv = ctx.createGain();
+            bEnv.gain.setValueAtTime(0.48, time);
+            bEnv.gain.exponentialRampToValueAtTime(0.0001, time + 0.11);
+            body.connect(bEnv);
+            this.route(bEnv, vol, 0.2);
+
+            noise.start(time); body.start(time);
+            noise.stop(time + 0.2); body.stop(time + 0.13);
+          } else if (id === 39) {
+            // 4. CLAP (4 gelaagde micro-bursts)
+            [0, 0.01, 0.02, 0.03].forEach((off, i) => {
+              const noise = ctx.createBufferSource();
+              noise.buffer = this.noiseBuffer;
+              const bp = ctx.createBiquadFilter();
+              bp.type = 'bandpass'; bp.frequency.value = 1380; bp.Q.value = 1.4;
+              const env = ctx.createGain();
+              const isLast = i === 3;
+              env.gain.setValueAtTime(isLast ? 0.58 : 0.34, time + off);
+              env.gain.exponentialRampToValueAtTime(0.0001, time + off + (isLast ? 0.2 : 0.03));
+              noise.connect(bp); bp.connect(env);
+              this.route(env, vol, 0.7);
+              noise.start(time + off);
+              noise.stop(time + off + (isLast ? 0.22 : 0.035));
+            });
+          } else if (id === 42 || id === 46) {
+            // 5. GESLOTEN HI-HAT (42) & 6. OPEN HI-HAT (46)
+            const isOpen = id === 46;
+            const decay = isOpen ? 0.34 : 0.06;
+            const noise = ctx.createBufferSource();
+            noise.buffer = this.noiseBuffer;
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass'; hp.frequency.value = 7400;
+            const bp = ctx.createBiquadFilter();
+            bp.type = 'bandpass'; bp.frequency.value = 10200; bp.Q.value = 0.9;
+            const env = ctx.createGain();
+            env.gain.setValueAtTime(isOpen ? 0.32 : 0.28, time);
+            env.gain.exponentialRampToValueAtTime(0.0001, time + decay);
+            noise.connect(hp); hp.connect(bp); bp.connect(env);
+            this.route(env, vol, isOpen ? 0.45 : 0.1);
+            noise.start(time); noise.stop(time + decay + 0.02);
+          } else if (id === 45) {
+            // 7. TOM (warme lage/midden tom)
+            const osc = ctx.createOscillator();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(185, time);
+            osc.frequency.exponentialRampToValueAtTime(92, time + 0.16);
+            const env = ctx.createGain();
+            env.gain.setValueAtTime(0.75, time);
+            env.gain.exponentialRampToValueAtTime(0.0001, time + 0.28);
+            osc.connect(env);
+            this.route(env, vol, 0.35);
+            osc.start(time); osc.stop(time + 0.3);
+          } else if (id === 37) {
+            // 8. RIMSHOT / WOODBLOCK
+            const osc = ctx.createOscillator();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(620, time);
+            osc.frequency.exponentialRampToValueAtTime(410, time + 0.03);
+            const bp = ctx.createBiquadFilter();
+            bp.type = 'bandpass'; bp.frequency.value = 1750; bp.Q.value = 3.0;
+            const env = ctx.createGain();
+            env.gain.setValueAtTime(0.65, time);
+            env.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
+            osc.connect(env);
+            this.route(env, vol, 0.25);
+
+            const click = ctx.createBufferSource();
+            click.buffer = this.noiseBuffer;
+            const cEnv = ctx.createGain();
+            cEnv.gain.setValueAtTime(0.4, time);
+            cEnv.gain.exponentialRampToValueAtTime(0.0001, time + 0.02);
+            click.connect(bp); bp.connect(cEnv);
+            this.route(cEnv, vol, 0.2);
+
+            osc.start(time); click.start(time);
+            osc.stop(time + 0.06); click.stop(time + 0.025);
+          } else if (id === 70) {
+            // 9. SHAKER
+            const noise = ctx.createBufferSource();
+            noise.buffer = this.noiseBuffer;
+            const bp = ctx.createBiquadFilter();
+            bp.type = 'bandpass'; bp.frequency.value = 5800; bp.Q.value = 2.2;
+            const env = ctx.createGain();
+            env.gain.setValueAtTime(0.0001, time);
+            env.gain.linearRampToValueAtTime(0.28, time + 0.02);
+            env.gain.exponentialRampToValueAtTime(0.0001, time + 0.095);
+            noise.connect(bp); bp.connect(env);
+            this.route(env, vol, 0.2);
+            noise.start(time); noise.stop(time + 0.11);
+          } else if (id === 49) {
+            // 10. CRASH / CYMBAL
+            const noise = ctx.createBufferSource();
+            noise.buffer = this.noiseBuffer;
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass'; hp.frequency.value = 4200;
+            const env = ctx.createGain();
+            env.gain.setValueAtTime(0.42, time);
+            env.gain.exponentialRampToValueAtTime(0.0001, time + 1.1);
+            noise.connect(hp); hp.connect(env);
+            this.route(env, vol, 0.9);
+            noise.start(time); noise.stop(time + 1.15);
+          }
+        }
+
+        // Metronoom-tik
+        playClick(time, accent = false) {
+          const ctx = this.ctx;
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(accent ? 1320 : 880, time);
+          const env = ctx.createGain();
+          env.gain.setValueAtTime(accent ? 0.28 : 0.16, time);
+          env.gain.exponentialRampToValueAtTime(0.0001, time + 0.035);
+          osc.connect(env);
+          env.connect(ctx.destination);
+          osc.start(time); osc.stop(time + 0.04);
+        }
+      }
+
+      // =======================================================================
+      // 4. DRUM PRESETS (9 STIJLEN MET DE 10 DRUMGELUIDEN)
+      // =======================================================================
+      const DRUM_PRESETS = [
+        {
+          id: 'pop_rock',
+          name: 'Pop / Rock',
+          desc: 'Strakke basisbeat met kick, snare, hi-hat en crash',
+          p16: {
+            36: [0, 8, 10],
+            38: [4, 12],
+            42: [0, 2, 4, 6, 8, 10, 12, 14],
+            49: [0],
+          },
+        },
+        {
+          id: 'trap_808',
+          name: 'Hip-Hop / Trap (808)',
+          desc: 'Diepe 808 Sub-Kick, clap en open hi-hat',
+          p16: {
+            35: [0, 7, 10],
+            39: [4, 12],
+            42: [0, 2, 3, 4, 6, 8, 9, 10, 12, 14],
+            46: [14],
+          },
+        },
+        {
+          id: 'house',
+          name: 'House / Dance',
+          desc: 'Energieke four-on-the-floor clubbeat',
+          p16: {
+            36: [0, 4, 8, 12],
+            39: [4, 12],
+            46: [2, 6, 10, 14],
+            70: [0, 2, 4, 6, 8, 10, 12, 14],
+          },
+        },
+        {
+          id: 'funk',
+          name: 'Funk Groove',
+          desc: 'Syncopen met rimshot, shaker en pittige snare',
+          p16: {
+            36: [0, 2, 10],
+            38: [4, 12, 15],
+            37: [6, 14],
+            70: [0, 2, 4, 6, 8, 10, 12, 14],
+            42: [0, 4, 8, 12],
+          },
+        },
+        {
+          id: 'minneapolis_80s',
+          name: 'Minneapolis 80s (Prince)',
+          desc: 'Strakke LinnDrum-stijl met droge clap, rimshot en funk-kick',
+          p16: {
+            36: [0, 6, 8, 10],
+            39: [4, 12],
+            37: [2, 4, 11, 12, 14],
+            42: [0, 2, 4, 6, 8, 10, 12, 14],
+            46: [14],
+            70: [1, 5, 9, 13],
+          },
+        },
+        {
+          id: 'lofi',
+          name: 'Chill Lo-Fi',
+          desc: 'Relaxte beat met zachte shaker en rimshot',
+          p16: {
+            36: [0, 6, 10],
+            38: [4, 12],
+            37: [14],
+            70: [2, 6, 10, 14],
+            42: [0, 4, 8, 12],
+          },
+        },
+        {
+          id: 'reggaeton',
+          name: 'Reggaeton / Dembow',
+          desc: 'Zomers dansritme met tom-accent',
+          p16: {
+            36: [0, 4, 8, 12],
+            38: [3, 6, 11, 14],
+            39: [6, 14],
+            45: [15],
+            70: [0, 2, 4, 6, 8, 10, 12, 14],
+          },
+        },
+        {
+          id: 'afrobeat',
+          name: 'Afrobeat',
+          desc: 'Ritmische percussie met rimshot, shaker en tom',
+          p16: {
+            36: [0, 6, 8, 14],
+            37: [3, 6, 10, 12],
+            45: [11, 15],
+            70: [0, 2, 4, 6, 8, 10, 12, 14],
+            46: [4],
+          },
+        },
+        {
+          id: 'dnb',
+          name: 'Drum & Bass',
+          desc: 'Snelle breakbeat met rollende hi-hats en crash',
+          p16: {
+            36: [0, 10],
+            38: [4, 12],
+            42: [0, 2, 4, 6, 8, 10, 12, 14, 15],
+            46: [6],
+            49: [0],
+          },
+        },
+      ];
+
+      function buildDrumNotesFromPreset(preset, bars) {
+        const notes = [];
+        for (let b = 0; b < bars; b++) {
+          const offset = b * 16;
+          for (const [idStr, steps] of Object.entries(preset.p16)) {
+            const id = Number(idStr);
+            steps.forEach((s) => {
+              // Crash alleen op maat 1 zodat het niet overheerst
+              if (id === 49 && b > 0) return;
+              notes.push({ step: offset + s, midi: id, len: 1 });
+            });
+          }
+        }
+        return notes;
+      }
+
+      // =======================================================================
+      // 5. PROJECTSTATUS & SCHEDULER VARIABELEN
+      // =======================================================================
+      let audioCtx = null;
+      let soundEngine = null;
+      let isPlaying = false;
+      let currentStep = 0;
+      let nextNoteTime = 0;
+      let schedulerTimer = null;
+      let tapTimes = [];
+
+      // Live Keyboard Recording status
+      let kbdOctave = 4;
+      let kbdRecordMode = 'overdub'; // 'overdub' | 'replace'
+      let isKbdCountingDown = false;
+      let isKbdRecording = false;
+      let kbdRecordTrackId = null;
+      let loopCycleStartTime = 0;
+      let activeHeldNotes = new Map(); // keyId -> { midi, startStep, startTime }
+      let countdownTimers = [];
+
+      // Audio upload/mic status
+      let pendingConv = null;
+      let selectedConvInst = 'eguitar';
+      let micStream = null, micRecorder = null, micChunks = [];
+      let micVuRaf = null, micTimer = null, micProgInt = null;
+
+      let project = {
+        bpm: 112,
+        bars: 2,
+        scale: 'C_maj',
+        metronome: false,
+        reverb: true,
+        selectedTrackId: null,
+        tracks: [],
+      };
+
+      const getTotalSteps = () => project.bars * 16;
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+          soundEngine = new SoundEngine(audioCtx, project.reverb);
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      }
+
+      function createTrack({ name, instrument, notes = [], volume = 0.8, expanded = false, presetIdx = 0 }) {
+        return {
+          id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          name: name || INSTRUMENTS[instrument].name,
+          instrument,
+          notes, // [{ step, midi, len }]
+          volume,
+          muted: false,
+          solo: false,
+          expanded,
+          presetIdx,
+        };
+      }
+
+      // =======================================================================
+      // 6. DOM-REFERENTIES
+      // =======================================================================
+      const $ = (id) => document.getElementById(id);
+      const dom = {
+        btnPlay: $('btn-play'),
+        iconPlay: $('icon-play'),
+        iconStop: $('icon-stop'),
+        labelPlay: $('label-play'),
+        bpmSlider: $('bpm-slider'),
+        bpmVal: $('bpm-val'),
+        btnBpmMinus: $('btn-bpm-minus'),
+        btnBpmPlus: $('btn-bpm-plus'),
+        btnTap: $('btn-tap'),
+        selectScale: $('select-scale'),
+        btnMetronome: $('btn-metronome'),
+        btnReverb: $('btn-reverb'),
+        btnSaveJson: $('btn-save-json'),
+        fileLoadJson: $('file-load-json'),
+        btnExportWav: $('btn-export-wav'),
+        btnOpenAudioModal: $('btn-open-audio-modal'),
+        btnHeroKbdRec: $('btn-hero-kbd-rec'),
+        btnLoadDemo: $('btn-load-demo'),
+        btnClearProject: $('btn-clear-project'),
+        tracksList: $('tracks-list'),
+        emptyState: $('empty-state'),
+        trackCount: $('track-count'),
+        playheadBadge: $('playhead-badge'),
+        btnQuickBeat: $('btn-quick-beat'),
+        btnQuickBass: $('btn-quick-bass'),
+        btnQuickChords: $('btn-quick-chords'),
+        btnQuickPrince: $('btn-quick-prince'),
+        btnQuickUpload: $('btn-quick-upload'),
+        btnQuickKbd: $('btn-quick-kbd'),
+
+        // Keyboard dock
+        keyboardDock: $('keyboard-dock'),
+        btnToggleKbd: $('btn-toggle-kbd'),
+        labelToggleKbd: $('label-toggle-kbd'),
+        kbdTargetTrack: $('kbd-target-track'),
+        btnKbdOctDown: $('btn-kbd-oct-down'),
+        btnKbdOctUp: $('btn-kbd-oct-up'),
+        kbdOctVal: $('kbd-oct-val'),
+        btnKbdRecord: $('btn-kbd-record'),
+        kbdRecDot: $('kbd-rec-dot'),
+        kbdRecLabel: $('kbd-rec-label'),
+        kbdScaleName: $('kbd-scale-name'),
+        kbdKeysRow: $('kbd-keys-row'),
+        countdownBanner: $('countdown-banner'),
+        countdownNum: $('countdown-num'),
+        countdownSub: $('countdown-sub'),
+
+        // Audio modal
+        modalAudio: $('modal-audio'),
+        tabAudioUpload: $('tab-audio-upload'),
+        tabAudioMic: $('tab-audio-mic'),
+        paneAudioUpload: $('pane-audio-upload'),
+        paneAudioMic: $('pane-audio-mic'),
+        paneAudioResult: $('pane-audio-result'),
+        audioDropzone: $('audio-dropzone'),
+        inputAudioFile: $('input-audio-file'),
+        micCountdown: $('mic-countdown'),
+        micStatus: $('mic-status'),
+        micBarsInfo: $('mic-bars-info'),
+        micSecInfo: $('mic-sec-info'),
+        micBpmInfo: $('mic-bpm-info'),
+        micVuFill: $('mic-vu-fill'),
+        micProgTrack: $('mic-progress-track'),
+        micProgFill: $('mic-progress-fill'),
+        micMetroCheck: $('mic-metro-check'),
+        btnMicStart: $('btn-mic-start'),
+        btnMicStop: $('btn-mic-stop'),
+        audioResultSummary: $('audio-result-summary'),
+        convertInstGrid: $('convert-inst-grid'),
+        btnPreviewConv: $('btn-preview-conv'),
+        btnApplyConv: $('btn-apply-conv'),
+
+        // Presets modal
+        modalPresets: $('modal-presets'),
+        presetTitle: $('preset-title'),
+        presetSub: $('preset-sub'),
+        presetReplaceRow: $('preset-replace-row'),
+        presetReplaceCheck: $('preset-replace-check'),
+        presetReplaceText: $('preset-replace-text'),
+        presetGrid: $('preset-grid'),
+
+        modalConfirmClear: $('modal-confirm-clear'),
+        btnConfirmClearOk: $('btn-confirm-clear-ok'),
+        busyOverlay: $('busy-overlay'),
+        busyText: $('busy-text'),
+        toastStack: $('toast-stack'),
+      };
+
+      // =======================================================================
+      // 7. HELPERS: TOASTS, MODALS, OPSLAG
+      // =======================================================================
+      function showToast(msg, type = 'info') {
+        const el = document.createElement('div');
+        el.className = `toast toast-${type}`;
+        el.textContent = msg;
+        dom.toastStack.appendChild(el);
+        requestAnimationFrame(() => el.classList.add('show'));
+        setTimeout(() => {
+          el.classList.remove('show');
+          setTimeout(() => el.remove(), 260);
+        }, 2600);
+      }
+
+      function setBusy(on, text = 'Bezig…') {
+        dom.busyText.textContent = text;
+        dom.busyOverlay.classList.toggle('hidden', !on);
+      }
+
+      function openModal(el) { el.classList.remove('hidden'); }
+      function closeModal(el) { el.classList.add('hidden'); }
+
+      function saveToLocal() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+        } catch (_) {}
+      }
+
+      function loadFromLocal() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return false;
+          const p = JSON.parse(raw);
+          if (!p || !Array.isArray(p.tracks)) return false;
+          project = {
+            bpm: Number(p.bpm) || 112,
+            bars: p.bars === 4 ? 4 : 2,
+            scale: SCALES[p.scale] ? p.scale : 'C_maj',
+            metronome: Boolean(p.metronome),
+            reverb: p.reverb !== undefined ? Boolean(p.reverb) : true,
+            selectedTrackId: p.selectedTrackId || (p.tracks[0]?.id ?? null),
+            tracks: p.tracks,
+          };
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      // =======================================================================
+      // 8. AUDIO SCHEDULER (MET METRONOOM & NOOTLENGTE)
+      // =======================================================================
+      function scheduleStep(stepIndex, time) {
+        const anySolo = project.tracks.some((t) => t.solo);
+        const stepDur = 60 / project.bpm / 4;
+
+        // Houd exact bij wanneer de huidige loopcyclus startte (voor live quantize)
+        if (stepIndex === 0) {
+          loopCycleStartTime = time;
+        }
+
+        // Metronoom op elke kwartnoot (tel 1, 2, 3, 4)
+        if ((project.metronome || isKbdRecording) && stepIndex % 4 === 0) {
+          soundEngine.playClick(time, stepIndex % 16 === 0);
+        }
+
+        for (const track of project.tracks) {
+          if (track.muted) continue;
+          if (anySolo && !track.solo) continue;
+
+          for (const n of track.notes) {
+            if (n.step === stepIndex) {
+              const len = Math.max(1, n.len || 1);
+              const dur = Math.max(stepDur * 1.15, len * stepDur * 0.96);
+              soundEngine.playNote(track.instrument, n.midi, time, dur, track.volume);
+            }
+          }
+        }
+
+        const delayMs = Math.max(0, (time - audioCtx.currentTime) * 1000);
+        setTimeout(() => {
+          if (isPlaying) updatePlayheadUI(stepIndex);
+        }, delayMs);
+      }
+
+      function schedulerTick() {
+        const lookahead = 0.11;
+        const stepDur = 60 / project.bpm / 4;
+        const total = getTotalSteps();
+
+        while (nextNoteTime < audioCtx.currentTime + lookahead) {
+          scheduleStep(currentStep, nextNoteTime);
+          nextNoteTime += stepDur;
+          currentStep = (currentStep + 1) % total;
+        }
+      }
+
+      function startPlayback() {
+        if (project.tracks.length === 0) {
+          showToast('Voeg eerst een spoor toe om af te spelen', 'error');
+          return;
+        }
+        ensureAudio();
+        soundEngine.setReverb(project.reverb);
+        isPlaying = true;
+        currentStep = 0;
+        nextNoteTime = audioCtx.currentTime + 0.04;
+        loopCycleStartTime = nextNoteTime;
+        schedulerTimer = setInterval(schedulerTick, 22);
+        updateTransportUI();
+      }
+
+      function stopPlayback() {
+        if (isKbdRecording || isKbdCountingDown) stopKeyboardRecording(false);
+        isPlaying = false;
+        if (schedulerTimer) { clearInterval(schedulerTimer); schedulerTimer = null; }
+        updateTransportUI();
+        document.querySelectorAll('.is-playhead').forEach((el) => el.classList.remove('is-playhead'));
+        dom.playheadBadge.textContent = 'Maat 1 · Tel 1';
+      }
+
+      function updateTransportUI() {
+        dom.btnPlay.classList.toggle('is-playing', isPlaying);
+        dom.iconPlay.classList.toggle('hidden', isPlaying);
+        dom.iconStop.classList.toggle('hidden', !isPlaying);
+        dom.labelPlay.textContent = isPlaying ? 'Stoppen' : 'Afspelen';
+      }
+
+      function updatePlayheadUI(step) {
+        document.querySelectorAll('.is-playhead').forEach((el) => el.classList.remove('is-playhead'));
+        document.querySelectorAll(`[data-step="${step}"]`).forEach((el) => el.classList.add('is-playhead'));
+        const maat = Math.floor(step / 16) + 1;
+        const tel = Math.floor((step % 16) / 4) + 1;
+        dom.playheadBadge.textContent = `Maat ${maat} · Tel ${tel}`;
+      }
+
+      // =======================================================================
+      // 9. LIVE KEYBOARD RECORDING (4-3-2-1 AFTELLER, QUANTIZE & NOOTLENGTE)
+      // =======================================================================
+      function setKeyboardDockOpen(open) {
+        dom.keyboardDock.classList.toggle('open', open);
+        document.body.classList.toggle('keyboard-open', open);
+        dom.labelToggleKbd.textContent = open ? 'Sluit Toetsenbord' : 'Open Toetsenbord (A–L)';
+      }
+
+      function getKeyboardTargetTrack() {
+        let t = project.tracks.find((tr) => tr.id === dom.kbdTargetTrack.value && tr.instrument !== 'drums');
+        if (!t) t = project.tracks.find((tr) => tr.id === project.selectedTrackId && tr.instrument !== 'drums');
+        if (!t) t = project.tracks.find((tr) => tr.instrument !== 'drums');
+        return t || null;
+      }
+
+      function ensureMelodicTrackForRecording() {
+        let target = getKeyboardTargetTrack();
+        if (!target) {
+          target = createTrack({ name: 'Ingespeeld Deuntje', instrument: 'piano', notes: [], volume: 0.85, expanded: true });
+          project.tracks.unshift(target);
+          project.selectedTrackId = target.id;
+          saveToLocal();
+          renderTracks();
+          renderKeyboardDock();
+        }
+        return target;
+      }
+
+      function createNewTrackAndOpenKeyboardRec() {
+        const newTrack = createTrack({
+          name: 'Toetsenbord Melodie',
+          instrument: 'piano',
+          notes: [],
+          volume: 0.85,
+          expanded: true,
+        });
+        project.tracks.unshift(newTrack);
+        project.selectedTrackId = newTrack.id;
+        saveToLocal();
+        renderTracks();
+        renderKeyboardDock();
+        dom.kbdTargetTrack.value = newTrack.id;
+        setKeyboardDockOpen(true);
+        startKeyboardRecording(newTrack.id);
+      }
+
+      function startKeyboardRecording(explicitTrackId = null) {
+        if (isKbdRecording || isKbdCountingDown) {
+          stopKeyboardRecording(true);
+          return;
+        }
+
+        ensureAudio();
+        let target = explicitTrackId
+          ? project.tracks.find((t) => t.id === explicitTrackId)
+          : ensureMelodicTrackForRecording();
+        if (!target || target.instrument === 'drums') target = ensureMelodicTrackForRecording();
+
+        kbdRecordTrackId = target.id;
+        project.selectedTrackId = target.id;
+        dom.kbdTargetTrack.value = target.id;
+        setKeyboardDockOpen(true);
+
+        if (isPlaying) stopPlayback();
+
+        // Als 'Wis & opnieuw' is gekozen, wis het doelspoor vooraf
+        if (kbdRecordMode === 'replace') {
+          target.notes = [];
+          saveToLocal();
+          renderTracks();
+        }
+
+        isKbdCountingDown = true;
+        updateKbdRecordUI();
+
+        const beatMs = (60 / project.bpm) * 1000;
+        dom.countdownBanner.classList.remove('hidden');
+        dom.countdownSub.textContent = `Opnemen in "${target.name}"…`;
+
+        // 1 maat (4 tellen) aftellen: 4 - 3 - 2 - 1
+        countdownTimers.forEach(clearTimeout);
+        countdownTimers = [];
+        [4, 3, 2, 1].forEach((num, idx) => {
+          const tid = setTimeout(() => {
+            dom.countdownNum.textContent = String(num);
+            soundEngine.playClick(audioCtx.currentTime, num === 4);
+          }, idx * beatMs);
+          countdownTimers.push(tid);
+        });
+
+        const startTid = setTimeout(() => {
+          dom.countdownBanner.classList.add('hidden');
+          isKbdCountingDown = false;
+          isKbdRecording = true;
+          activeHeldNotes.clear();
+          updateKbdRecordUI();
+          renderTracks();
+          startPlayback();
+          showToast(`Opname gestart in "${target.name}" — speel op A t/m L!`, 'info');
+        }, 4 * beatMs);
+        countdownTimers.push(startTid);
+      }
+
+      function stopKeyboardRecording(stopTransport = true) {
+        countdownTimers.forEach(clearTimeout);
+        countdownTimers = [];
+        dom.countdownBanner.classList.add('hidden');
+
+        // Sluit nog ingedrukte toetsen netjes af
+        Array.from(activeHeldNotes.keys()).forEach((k) => handleKeyboardNoteOff(k));
+        activeHeldNotes.clear();
+
+        const wasRec = isKbdRecording;
+        isKbdCountingDown = false;
+        isKbdRecording = false;
+        kbdRecordTrackId = null;
+        updateKbdRecordUI();
+
+        if (stopTransport && isPlaying) {
+          isPlaying = false;
+          if (schedulerTimer) { clearInterval(schedulerTimer); schedulerTimer = null; }
+          updateTransportUI();
+          document.querySelectorAll('.is-playhead').forEach((el) => el.classList.remove('is-playhead'));
+        }
+        renderTracks();
+        if (wasRec) {
+          saveToLocal();
+          showToast('Opname opgeslagen in je spoor!', 'success');
+        }
+      }
+
+      function updateKbdRecordUI() {
+        const active = isKbdRecording || isKbdCountingDown;
+        dom.btnKbdRecord.classList.toggle('recording', active);
+        dom.kbdRecDot.classList.toggle('pulse', active);
+        dom.kbdRecLabel.textContent = isKbdCountingDown ? 'Aftellen…' : isKbdRecording ? 'Stop opname' : 'Start opname';
+      }
+
+      function handleKeyboardNoteOn(keyIdx, midi) {
+        ensureAudio();
+        const keyId = `k_${keyIdx}`;
+        if (activeHeldNotes.has(keyId)) return;
+
+        // Visuele feedback op toets
+        const keyBtn = dom.kbdKeysRow.querySelector(`[data-key-idx="${keyIdx}"]`);
+        if (keyBtn) keyBtn.classList.add('pressed');
+
+        const target =
+          (isKbdRecording && project.tracks.find((t) => t.id === kbdRecordTrackId)) ||
+          getKeyboardTargetTrack();
+        const inst = target ? target.instrument : 'piano';
+        const vol = target ? target.volume : 0.85;
+
+        // Directe lage-latency klank
+        soundEngine.playNote(inst, midi, audioCtx.currentTime, 0.55, vol);
+
+        if (isKbdRecording && target) {
+          const stepDur = 60 / project.bpm / 4;
+          const total = getTotalSteps();
+          const elapsed = Math.max(0, audioCtx.currentTime - loopCycleStartTime);
+          const qStep = Math.round(elapsed / stepDur) % total;
+
+          // Voeg noot meteen toe aan spoor (lengte wordt bij loslaten bijgewerkt)
+          const existingIdx = target.notes.findIndex((n) => n.step === qStep && n.midi === midi);
+          if (existingIdx > -1) target.notes.splice(existingIdx, 1);
+          const noteObj = { step: qStep, midi, len: 1 };
+          target.notes.push(noteObj);
+
+          activeHeldNotes.set(keyId, { noteObj, startTime: audioCtx.currentTime, track: target });
+          saveToLocal();
+          renderTracks();
+        } else {
+          activeHeldNotes.set(keyId, { noteObj: null, startTime: audioCtx.currentTime });
+        }
+      }
+
+      function handleKeyboardNoteOff(keyIdxOrId) {
+        const keyId = typeof keyIdxOrId === 'number' ? `k_${keyIdxOrId}` : keyIdxOrId;
+        const idxNum = Number(keyId.replace('k_', ''));
+        const keyBtn = dom.kbdKeysRow.querySelector(`[data-key-idx="${idxNum}"]`);
+        if (keyBtn) keyBtn.classList.remove('pressed');
+
+        const held = activeHeldNotes.get(keyId);
+        if (!held) return;
+        activeHeldNotes.delete(keyId);
+
+        if (held.noteObj && audioCtx) {
+          const stepDur = 60 / project.bpm / 4;
+          const heldSec = Math.max(0, audioCtx.currentTime - held.startTime);
+          const lenSteps = Math.max(1, Math.min(8, Math.round(heldSec / stepDur)));
+          held.noteObj.len = lenSteps;
+          saveToLocal();
+          renderTracks();
+        }
+      }
+
+      function renderKeyboardDock() {
+        const melodicTracks = project.tracks.filter((t) => t.instrument !== 'drums');
+        const prevVal = dom.kbdTargetTrack.value || project.selectedTrackId;
+        dom.kbdTargetTrack.innerHTML = melodicTracks.length
+          ? melodicTracks.map((t) => `<option value="${t.id}">${INSTRUMENTS[t.instrument].icon} ${t.name}</option>`).join('')
+          : '<option value="">(Nieuw melodiespoor)</option>';
+        if (melodicTracks.some((t) => t.id === prevVal)) {
+          dom.kbdTargetTrack.value = prevVal;
+        }
+
+        dom.kbdOctVal.textContent = String(kbdOctave);
+        dom.kbdScaleName.textContent = SCALES[project.scale].name;
+
+        const notes = getScaleSequence(project.scale, kbdOctave, 9);
+        const rootPc = SCALES[project.scale].root;
+
+        dom.kbdKeysRow.innerHTML = '';
+        notes.forEach((midi, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `piano-key ${(midi % 12) === rootPc ? 'root-note' : ''}`;
+          btn.dataset.keyIdx = idx;
+          btn.innerHTML = `
+            <span class="key-letter">${KBD_LETTERS[idx]}</span>
+            <span class="key-note">${midiToName(midi)}</span>
+          `;
+          btn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            handleKeyboardNoteOn(idx, midi);
+          });
+          btn.addEventListener('pointerup', () => handleKeyboardNoteOff(idx));
+          btn.addEventListener('pointerleave', () => handleKeyboardNoteOff(idx));
+          btn.addEventListener('pointercancel', () => handleKeyboardNoteOff(idx));
+          dom.kbdKeysRow.appendChild(btn);
+        });
+      }
+
+      // =======================================================================
+      // 10. AUDIO UPLOADEN & MICROFOON OPNEMEN -> INSTRUMENT
+      // =======================================================================
+      function openAudioModal(tab = 'upload') {
+        if (isPlaying) stopPlayback();
+        dom.paneAudioResult.classList.add('hidden');
+        switchAudioTab(tab);
+        const loopSec = (getTotalSteps() * (60 / project.bpm / 4)).toFixed(1);
+        dom.micBarsInfo.textContent = `${project.bars} maten`;
+        dom.micSecInfo.textContent = loopSec;
+        dom.micBpmInfo.textContent = String(project.bpm);
+        openModal(dom.modalAudio);
+      }
+
+      function switchAudioTab(tab) {
+        const isUpload = tab === 'upload';
+        dom.tabAudioUpload.classList.toggle('active', isUpload);
+        dom.tabAudioMic.classList.toggle('active', !isUpload);
+        dom.paneAudioUpload.classList.toggle('hidden', !isUpload);
+        dom.paneAudioMic.classList.toggle('hidden', isUpload);
+      }
+
+      async function processUploadedOrRecordedAudio(arrayBuffer, label) {
+        setBusy(true, 'Toonhoogtes en ritme analyseren…');
+        try {
+          const ctx = ensureAudio();
+          const audioBuf = await ctx.decodeAudioData(arrayBuffer.slice(0));
+          const res = AudioAnalyzer.analyzeBuffer(audioBuf, project.bpm, getTotalSteps());
+          setBusy(false);
+
+          if (res.melodicRaw.length === 0 && res.drumNotes.length === 0) {
+            showToast('Geen duidelijke toon gehoord. Probeer iets luider of een duidelijker fragment.', 'error');
+            return;
+          }
+
+          pendingConv = { label, melodicRaw: res.melodicRaw, drumNotes: res.drumNotes };
+          selectedConvInst = res.melodicRaw.length >= 2 ? 'eguitar' : 'drums';
+
+          dom.audioResultSummary.textContent = `${res.melodicRaw.length} noten en ${res.drumNotes.length} ritmische aanslagen herkend uit "${label}". Alle noten worden automatisch zuiver gezet in ${SCALES[project.scale].name}.`;
+          renderConvInstGrid();
+          dom.paneAudioResult.classList.remove('hidden');
+        } catch (err) {
+          setBusy(false);
+          showToast('Kon dit audiobestand niet lezen. Probeer .wav, .mp3 of .m4a.', 'error');
+        }
+      }
+
+      function buildConvertedNotes(inst) {
+        if (!pendingConv) return [];
+        if (inst === 'drums') {
+          if (pendingConv.drumNotes.length > 0) return pendingConv.drumNotes;
+          return pendingConv.melodicRaw.map((m, i) => ({ step: m.step, midi: i % 2 === 0 ? 36 : 38, len: 1 }));
+        }
+        const meta = INSTRUMENTS[inst] || {};
+        return pendingConv.melodicRaw.map((item) => {
+          let midi = snapMidiToScale(item.rawMidi, project.scale);
+          if (meta.isBass) {
+            while (midi > 50) midi -= 12;
+            while (midi < 36) midi += 12;
+          } else if (meta.isHigh) {
+            while (midi < 67) midi += 12;
+            while (midi > 86) midi -= 12;
+          } else {
+            while (midi < 55) midi += 12;
+            while (midi > 76) midi -= 12;
+          }
+          return { step: item.step, midi, len: item.len || 1 };
+        });
+      }
+
+      function renderConvInstGrid() {
+        dom.convertInstGrid.innerHTML = Object.values(INSTRUMENTS)
+          .map((inst) => `
+            <button type="button" data-cinst="${inst.id}" class="inst-pick-btn ${inst.id === selectedConvInst ? 'selected' : ''}">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+                <span style="font-size:1.2rem;">${inst.icon}</span>
+                ${inst.isPrince ? '<span class="prince-badge">80s / Prince</span>' : ''}
+              </div>
+              <div style="font-size:0.78rem;font-weight:800;">${inst.name}</div>
+            </button>
+          `).join('');
+
+        dom.convertInstGrid.querySelectorAll('[data-cinst]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectedConvInst = btn.dataset.cinst;
+            renderConvInstGrid();
+            previewConverted();
+          });
+        });
+      }
+
+      function previewConverted() {
+        ensureAudio();
+        const notes = buildConvertedNotes(selectedConvInst);
+        const stepDur = 60 / project.bpm / 4;
+        const now = audioCtx.currentTime + 0.05;
+        notes.forEach((n) => {
+          soundEngine.playNote(selectedConvInst, n.midi, now + n.step * stepDur, Math.max(stepDur, (n.len || 1) * stepDur), 0.85);
+        });
+      }
+
+      function cleanupMic() {
+        if (micVuRaf) cancelAnimationFrame(micVuRaf);
+        if (micTimer) clearTimeout(micTimer);
+        if (micProgInt) clearInterval(micProgInt);
+        if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
+        micRecorder = null;
+        dom.micCountdown.classList.add('hidden');
+        dom.micProgTrack.classList.add('hidden');
+        dom.btnMicStart.classList.remove('hidden');
+        dom.btnMicStop.classList.add('hidden');
+        dom.micVuFill.style.width = '0%';
+      }
+
+      async function startMicRecording() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('Microfoon niet ondersteund in deze browser. Gebruik Upload bestand.', 'error');
+          return;
+        }
+        try {
+          ensureAudio();
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (_) {
+          showToast('Geen toegang tot microfoon. Geef toestemming of upload een spraakmemo.', 'error');
+          return;
+        }
+
+        const src = audioCtx.createMediaStreamSource(micStream);
+        const an = audioCtx.createAnalyser();
+        an.fftSize = 256;
+        src.connect(an);
+        const arr = new Uint8Array(an.frequencyBinCount);
+        const vuLoop = () => {
+          an.getByteTimeDomainData(arr);
+          let s = 0;
+          for (let i = 0; i < arr.length; i++) { const v = (arr[i] - 128) / 128; s += v * v; }
+          dom.micVuFill.style.width = `${Math.min(100, Math.round(Math.sqrt(s / arr.length) * 350))}%`;
+          micVuRaf = requestAnimationFrame(vuLoop);
+        };
+        vuLoop();
+
+        dom.btnMicStart.classList.add('hidden');
+        dom.micCountdown.classList.remove('hidden');
+        dom.micStatus.textContent = 'Maak je klaar…';
+
+        const beatMs = (60 / project.bpm) * 1000;
+        let c = 3;
+        const stepCount = () => {
+          dom.micCountdown.textContent = String(c);
+          if (dom.micMetroCheck.checked) soundEngine.playClick(audioCtx.currentTime, c === 1);
+          if (c > 1) { c--; micTimer = setTimeout(stepCount, beatMs); }
+          else { micTimer = setTimeout(beginMicCapture, beatMs); }
+        };
+        stepCount();
+      }
+
+      function beginMicCapture() {
+        dom.micCountdown.classList.add('hidden');
+        dom.micStatus.innerHTML = '<span style="color:#fb7185;">● Opname loopt — neurie of zing nu!</span>';
+        dom.btnMicStop.classList.remove('hidden');
+        dom.micProgTrack.classList.remove('hidden');
+
+        micChunks = [];
+        try {
+          micRecorder = new MediaRecorder(micStream);
+        } catch (_) {
+          cleanupMic();
+          showToast('Opname starten mislukt.', 'error');
+          return;
+        }
+        micRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) micChunks.push(e.data); };
+        micRecorder.onstop = async () => {
+          const blob = new Blob(micChunks, { type: micRecorder.mimeType || 'audio/webm' });
+          cleanupMic();
+          const buf = await blob.arrayBuffer();
+          processUploadedOrRecordedAudio(buf, 'Microfoon-opname');
+        };
+        micRecorder.start();
+
+        const loopMs = getTotalSteps() * (60 / project.bpm / 4) * 1000;
+        const beatMs = (60 / project.bpm) * 1000;
+        if (dom.micMetroCheck.checked) {
+          for (let b = 0; b < project.bars * 4; b++) {
+            soundEngine.playClick(audioCtx.currentTime + (b * beatMs) / 1000, b % 4 === 0);
+          }
+        }
+        const t0 = Date.now();
+        micProgInt = setInterval(() => {
+          dom.micProgFill.style.width = `${Math.min(100, ((Date.now() - t0) / loopMs) * 100)}%`;
+        }, 60);
+        micTimer = setTimeout(() => {
+          if (micRecorder && micRecorder.state === 'recording') micRecorder.stop();
+        }, loopMs + 140);
+      }
+
+      // =======================================================================
+      // 11. 1-KLIK PRESETS: BEATS, SLIMME BAS, WARME AKKOORDEN & DEMO
+      // =======================================================================
+      function generateSmartBass(mode = 'follow') {
+        const total = getTotalSteps();
+        const notes = [];
+        const sc = SCALES[project.scale];
+        const rootBase = 36 + sc.root; // rond C2..B2
+
+        if (mode === 'follow') {
+          const mel = project.tracks.find((t) => t.instrument !== 'drums' && t.instrument !== 'bass' && t.notes.length > 0);
+          if (mel) {
+            let lastRoot = rootBase > 46 ? rootBase - 12 : rootBase;
+            for (let blk = 0; blk < total; blk += 8) {
+              const found = mel.notes.filter((n) => n.step >= blk && n.step < blk + 8).sort((a, b) => a.step - b.step);
+              if (found.length > 0) {
+                let m = found[0].midi;
+                while (m > 48) m -= 12;
+                while (m < 34) m += 12;
+                lastRoot = m;
+              }
+              notes.push({ step: blk, midi: lastRoot, len: 2 });
+              notes.push({ step: blk + 3, midi: lastRoot, len: 2 });
+              notes.push({ step: blk + 6, midi: lastRoot, len: 2 });
+            }
+            return notes;
+          }
+        }
+
+        // Groovende baslijn op de 4 akkoordgrondtonen in de gekozen toonsoort
+        const chords = getChordProgression(project.scale, 'pop');
+        const blkLen = total / 4;
+        chords.forEach((ch, idx) => {
+          let r = ch[0];
+          while (r > 47) r -= 12;
+          while (r < 34) r += 12;
+          const base = idx * blkLen;
+          if (mode === 'rock') {
+            for (let s = 0; s < blkLen; s += 2) notes.push({ step: base + s, midi: r, len: 1 });
+          } else if (mode === 'octaves') {
+            for (let s = 0; s < blkLen; s += 2) notes.push({ step: base + s, midi: (s / 2) % 2 === 0 ? r : r + 12, len: 1 });
+          } else {
+            // Funky / standaard groove
+            notes.push({ step: base, midi: r, len: 2 });
+            if (blkLen >= 8) {
+              notes.push({ step: base + 3, midi: r, len: 2 });
+              notes.push({ step: base + 6, midi: r, len: 2 });
+            }
+            if (blkLen >= 16) {
+              notes.push({ step: base + 8, midi: r, len: 2 });
+              notes.push({ step: base + 11, midi: r, len: 2 });
+              notes.push({ step: base + 14, midi: r + 12, len: 2 });
+            }
+          }
+        });
+        return notes;
+      }
+
+      function openPresetModal(cat) {
+        dom.presetGrid.innerHTML = '';
+
+        if (cat === 'beat') {
+          dom.presetTitle.textContent = '🥁 Beat toevoegen';
+          dom.presetSub.textContent = 'Kies een stijl met onze 10-delige drumsynthesizer.';
+          const hasDrum = project.tracks.some((t) => t.instrument === 'drums');
+          dom.presetReplaceRow.classList.toggle('hidden', !hasDrum);
+          dom.presetReplaceText.textContent = 'Vervang bestaand drumspoor';
+
+          DRUM_PRESETS.forEach((p, pIdx) => {
+            const btn = document.createElement('button');
+            btn.className = 'preset-item';
+            btn.innerHTML = `<div style="font-weight:800;font-size:0.86rem;margin-bottom:3px;">${p.name}</div><div style="font-size:0.72rem;color:var(--text-secondary);">${p.desc}</div>`;
+            btn.addEventListener('click', () => {
+              const notes = buildDrumNotesFromPreset(p, project.bars);
+              const exIdx = project.tracks.findIndex((t) => t.instrument === 'drums');
+              if (exIdx > -1 && dom.presetReplaceCheck.checked) {
+                project.tracks[exIdx].notes = notes;
+                project.tracks[exIdx].name = `Drums (${p.name})`;
+                project.tracks[exIdx].presetIdx = pIdx;
+              } else {
+                project.tracks.push(createTrack({ name: `Drums (${p.name})`, instrument: 'drums', notes, volume: 0.85, presetIdx: pIdx }));
+              }
+              saveToLocal();
+              renderAll();
+              closeModal(dom.modalPresets);
+              showToast(`Beat "${p.name}" toegevoegd!`, 'success');
+              if (!isPlaying) startPlayback();
+            });
+            dom.presetGrid.appendChild(btn);
+          });
+        } else if (cat === 'bass') {
+          dom.presetTitle.textContent = '🎸 Slimme Bas toevoegen';
+          dom.presetSub.textContent = `Past zich automatisch aan op ${SCALES[project.scale].name}.`;
+          const hasBass = project.tracks.some((t) => t.instrument === 'bass');
+          dom.presetReplaceRow.classList.toggle('hidden', !hasBass);
+          dom.presetReplaceText.textContent = 'Vervang bestaand basspoor';
+
+          const opts = [
+            { id: 'follow', name: '✨ Volg mijn melodiespoor', desc: 'Analyseert je bovenste melodiespoor en speelt de juiste grondtonen mee', inst: 'bass', hi: true },
+            { id: 'prince80s', name: '💜 80s Funk Synth Bass (Prince)', desc: 'Strakke Minneapolis synth-bas met pittige "bwow"-filteraanslag', inst: 'funk_bass80s', hi: true },
+            { id: 'groove', name: 'Funky Groove Bas', desc: 'Ritmische baslijn in jouw toonsoort', inst: 'bass' },
+            { id: 'rock', name: 'Stevige Rock Bas', desc: 'Strakke achtste noten voor extra energie', inst: 'bass' },
+            { id: 'octaves', name: 'Dance / Pop Octaven', desc: 'Springende octaaf-bas voor dance en pop', inst: 'bass' },
+          ];
+          opts.forEach((o) => {
+            const btn = document.createElement('button');
+            btn.className = `preset-item ${o.hi ? 'highlight' : ''}`;
+            btn.innerHTML = `<div style="font-weight:800;font-size:0.86rem;margin-bottom:3px;">${o.name}</div><div style="font-size:0.72rem;color:var(--text-secondary);">${o.desc}</div>`;
+            btn.addEventListener('click', () => {
+              const mode = o.id === 'prince80s' ? 'groove' : o.id;
+              const notes = generateSmartBass(mode);
+              const targetInst = o.inst || 'bass';
+              const cleanName = o.name.replace('✨ ', '').replace('💜 ', '');
+              const exIdx = project.tracks.findIndex((t) => INSTRUMENTS[t.instrument]?.isBass);
+              if (exIdx > -1 && dom.presetReplaceCheck.checked) {
+                project.tracks[exIdx].notes = notes;
+                project.tracks[exIdx].instrument = targetInst;
+                project.tracks[exIdx].name = cleanName;
+              } else {
+                project.tracks.push(createTrack({ name: cleanName, instrument: targetInst, notes, volume: 0.85 }));
+              }
+              saveToLocal();
+              renderAll();
+              closeModal(dom.modalPresets);
+              showToast(`${cleanName} toegevoegd!`, 'success');
+              if (!isPlaying) startPlayback();
+            });
+            dom.presetGrid.appendChild(btn);
+          });
+        } else if (cat === 'chords') {
+          dom.presetTitle.textContent = '🎹 Warme Akkoorden toevoegen';
+          dom.presetSub.textContent = `Muzikale akkoorden in ${SCALES[project.scale].name}.`;
+          dom.presetReplaceRow.classList.add('hidden');
+
+          const opts = [
+            { style: 'pop', inst: 'piano', name: 'Pop Piano Akkoorden', desc: 'Heldere Rhodes-piano op bekende pop-progressie', rhy: [0, 6], len: 3 },
+            { style: 'emotional', inst: 'pad', name: 'Warme Synth Pad', desc: 'Zachte, dromerige lange akkoorden', rhy: [0], len: 8 },
+            { style: 'summer', inst: 'aguitar', name: 'Zomerse Akoestische Gitaar', desc: 'Ritmische gitaarakkoorden', rhy: [0, 3, 6], len: 2 },
+            { style: 'lofi', inst: 'piano', name: 'Chill Lo-Fi 7e Akkoorden', desc: 'Warme jazzy akkoorden voor lo-fi en chill', rhy: [0, 5], len: 4 },
+          ];
+          opts.forEach((o) => {
+            const btn = document.createElement('button');
+            btn.className = 'preset-item';
+            btn.innerHTML = `<div style="font-weight:800;font-size:0.86rem;margin-bottom:3px;">${o.name}</div><div style="font-size:0.72rem;color:var(--text-secondary);">${o.desc}</div>`;
+            btn.addEventListener('click', () => {
+              const chords = getChordProgression(project.scale, o.style);
+              const total = getTotalSteps();
+              const blk = total / 4;
+              const notes = [];
+              chords.forEach((ch, idx) => {
+                const base = idx * blk;
+                o.rhy.forEach((rOff) => {
+                  if (rOff < blk) ch.forEach((m) => notes.push({ step: base + rOff, midi: m, len: o.len }));
+                });
+              });
+              project.tracks.push(createTrack({ name: o.name, instrument: o.inst, notes, volume: 0.62 }));
+              saveToLocal();
+              renderAll();
+              closeModal(dom.modalPresets);
+              showToast(`"${o.name}" toegevoegd!`, 'success');
+              if (!isPlaying) startPlayback();
+            });
+            dom.presetGrid.appendChild(btn);
+          });
+        }
+
+        openModal(dom.modalPresets);
+      }
+
+      // Directe 1-klik functie voor '+ Prince Synth (GR-700)'
+      function addPrinceGr700Track() {
+        const seq = getScaleSequence(project.scale, 4, 9);
+        const total = getTotalSteps();
+        const notes = [];
+        // Korte, funky staccato GR-700 riff (geïnspireerd op 'Girls & Boys')
+        const pattern = [
+          { s: 0, d: 4, l: 1 }, { s: 2, d: 5, l: 1 }, { s: 3, d: 4, l: 1 },
+          { s: 6, d: 2, l: 2 }, { s: 10, d: 4, l: 1 }, { s: 12, d: 7, l: 2 }, { s: 15, d: 5, l: 1 },
+        ];
+        for (let bar = 0; bar < project.bars; bar++) {
+          const off = bar * 16;
+          pattern.forEach((p) => {
+            if (off + p.s < total) notes.push({ step: off + p.s, midi: seq[p.d], len: p.l });
+          });
+        }
+
+        const t = createTrack({
+          name: 'Prince Synth (GR-700)',
+          instrument: 'gr700',
+          notes,
+          volume: 0.82,
+          expanded: true,
+        });
+        project.tracks.unshift(t);
+        project.selectedTrackId = t.id;
+        saveToLocal();
+        renderAll();
+        dom.kbdTargetTrack.value = t.id;
+        setKeyboardDockOpen(true);
+        showToast('Quacky Guitar Synth (GR-700) toegevoegd! Speel direct mee op A t/m L.', 'success');
+        if (!isPlaying) startPlayback();
+      }
+
+      function loadDemoProject(autoPlay = true) {
+        stopPlayback();
+        project.bpm = 112;
+        project.bars = 2;
+        project.scale = 'C_maj';
+        project.reverb = true;
+
+        const seq = getScaleSequence('C_maj', 4, 9);
+        const melodyNotes = [
+          { step: 0, midi: seq[2], len: 2 }, { step: 2, midi: seq[4], len: 2 }, { step: 4, midi: seq[5], len: 2 }, { step: 6, midi: seq[4], len: 2 },
+          { step: 8, midi: seq[2], len: 3 }, { step: 11, midi: seq[1], len: 1 }, { step: 12, midi: seq[0], len: 3 },
+          { step: 16, midi: seq[2], len: 2 }, { step: 18, midi: seq[4], len: 2 }, { step: 20, midi: seq[7], len: 2 }, { step: 22, midi: seq[6], len: 2 },
+          { step: 24, midi: seq[5], len: 2 }, { step: 26, midi: seq[4], len: 2 }, { step: 28, midi: seq[2], len: 4 },
+        ];
+
+        const chords = getChordProgression('C_maj', 'pop');
+        const chordNotes = [];
+        chords.forEach((ch, idx) => {
+          ch.forEach((m) => chordNotes.push({ step: idx * 8, midi: m, len: 6 }));
+        });
+
+        project.tracks = [
+          createTrack({ name: 'Jouw Deuntje (Gitaar)', instrument: 'eguitar', notes: melodyNotes, volume: 0.78 }),
+          createTrack({ name: 'Warme Akkoorden', instrument: 'piano', notes: chordNotes, volume: 0.58 }),
+          createTrack({ name: 'Slimme Bas', instrument: 'bass', notes: [], volume: 0.85 }),
+          createTrack({ name: 'Drums (Pop / Rock)', instrument: 'drums', notes: buildDrumNotesFromPreset(DRUM_PRESETS[0], 2), volume: 0.84, presetIdx: 0 }),
+        ];
+        project.tracks[2].notes = generateSmartBass('follow');
+        project.selectedTrackId = project.tracks[0].id;
+
+        saveToLocal();
+        renderAll();
+        if (autoPlay) {
+          showToast('Demo geladen! Klik op een spoor om noten te bewerken of op te nemen.', 'success');
+          startPlayback();
+        }
+      }
+
+      // =======================================================================
+      // 12. OFFLINE .WAV EXPORT (16-BIT PCM MET GALM & LIMITER)
+      // =======================================================================
+      function encodeWavBlob(buffer) {
+        const numCh = buffer.numberOfChannels;
+        const sr = buffer.sampleRate;
+        const len = buffer.length * numCh * 2 + 44;
+        const view = new DataView(new ArrayBuffer(len));
+        const str = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+
+        str(0, 'RIFF'); view.setUint32(4, len - 8, true);
+        str(8, 'WAVE'); str(12, 'fmt ');
+        view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+        view.setUint16(22, numCh, true); view.setUint32(24, sr, true);
+        view.setUint32(28, sr * numCh * 2, true); view.setUint16(32, numCh * 2, true);
+        view.setUint16(34, 16, true); str(36, 'data');
+        view.setUint32(40, len - 44, true);
+
+        const chs = Array.from({ length: numCh }, (_, c) => buffer.getChannelData(c));
+        let pos = 44;
+        for (let i = 0; i < buffer.length; i++) {
+          for (let c = 0; c < numCh; c++) {
+            const s = Math.max(-1, Math.min(1, chs[c][i]));
+            view.setInt16(pos, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+            pos += 2;
+          }
+        }
+        return new Blob([view], { type: 'audio/wav' });
+      }
+
+      async function exportToWav() {
+        if (project.tracks.length === 0) {
+          showToast('Voeg eerst sporen toe om te exporteren.', 'error');
+          return;
+        }
+        setBusy(true, 'Mixen naar 16-bit .WAV bestand…');
+        try {
+          const sr = 44100;
+          const totalSteps = getTotalSteps();
+          const stepDur = 60 / project.bpm / 4;
+          const loops = 2;
+          const totalSec = loops * totalSteps * stepDur + 1.4;
+
+          const offCtx = new OfflineAudioContext(2, Math.ceil(sr * totalSec), sr);
+          const offEng = new SoundEngine(offCtx, project.reverb);
+          const anySolo = project.tracks.some((t) => t.solo);
+
+          for (let rep = 0; rep < loops; rep++) {
+            const repOff = rep * totalSteps * stepDur;
+            for (const t of project.tracks) {
+              if (t.muted || (anySolo && !t.solo)) continue;
+              for (const n of t.notes) {
+                if (n.step >= totalSteps) continue;
+                const dur = Math.max(stepDur * 1.15, (n.len || 1) * stepDur * 0.96);
+                offEng.playNote(t.instrument, n.midi, repOff + n.step * stepDur + 0.02, dur, t.volume);
+              }
+            }
+          }
+
+          const rendered = await offCtx.startRendering();
+          const blob = encodeWavBlob(rendered);
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `SimpelStudio-${project.bpm}bpm-${project.scale}.wav`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+          setBusy(false);
+          showToast('Jouw .WAV bestand is gedownload!', 'success');
+        } catch (err) {
+          setBusy(false);
+          showToast('Exporteren mislukt. Probeer het opnieuw.', 'error');
+        }
+      }
+
+      // =======================================================================
+      // 13. RENDERING VAN UI, SPORENLIJST & NOTEN/DRUM-EDITOR
+      // =======================================================================
+      function renderTopbar() {
+        dom.bpmSlider.value = String(project.bpm);
+        dom.bpmVal.textContent = String(project.bpm);
+        dom.selectScale.value = project.scale;
+        dom.btnMetronome.classList.toggle('active', project.metronome);
+        dom.btnReverb.classList.toggle('active', project.reverb);
+
+        document.querySelectorAll('[data-bars]').forEach((b) => {
+          b.classList.toggle('active', Number(b.dataset.bars) === project.bars);
+        });
+      }
+
+      function renderTracks() {
+        const totalSteps = getTotalSteps();
+        dom.trackCount.textContent = String(project.tracks.length);
+        dom.emptyState.classList.toggle('hidden', project.tracks.length > 0);
+        dom.tracksList.innerHTML = '';
+
+        project.tracks.forEach((track) => {
+          const inst = INSTRUMENTS[track.instrument] || INSTRUMENTS.piano;
+          const isSelected = project.selectedTrackId === track.id;
+          const isRecThis = isKbdRecording && kbdRecordTrackId === track.id;
+
+          const card = document.createElement('div');
+          card.className = `track-card ${isSelected ? 'selected' : ''} ${isRecThis ? 'is-recording' : ''}`;
+          card.style.borderLeftColor = inst.color;
+
+          // --- SPOORKOP ---
+          const princeOpts = Object.values(INSTRUMENTS)
+            .filter((i) => i.isPrince)
+            .map((i) => `<option value="${i.id}" ${i.id === track.instrument ? 'selected' : ''}>${i.icon} ${i.name}</option>`)
+            .join('');
+          const stdOpts = Object.values(INSTRUMENTS)
+            .filter((i) => !i.isPrince)
+            .map((i) => `<option value="${i.id}" ${i.id === track.instrument ? 'selected' : ''}>${i.icon} ${i.name}</option>`)
+            .join('');
+          const instOptions = `
+            <optgroup label="✨ 80s / Prince (Minneapolis)">${princeOpts}</optgroup>
+            <optgroup label="Standaard Instrumenten">${stdOpts}</optgroup>
+          `;
+
+          const princeBadgeHtml = inst.isPrince ? '<span class="prince-badge">80s / Prince</span>' : '';
+
+          const recBtnHtml = track.instrument !== 'drums'
+            ? `<button data-act="rec" class="sq-btn rec-btn ${isRecThis ? 'active' : ''}" title="Direct opnemen met toetsenbord in dit spoor">●</button>`
+            : '';
+
+          let html = `
+            <div class="track-header">
+              <div class="track-left">
+                <input data-act="rename" type="text" class="track-name-input" value="${track.name.replace(/"/g, '&quot;')}" aria-label="Spoornaam" />
+                <select data-act="instrument" class="inst-select" style="background:${inst.bg};color:${inst.text};">${instOptions}</select>
+                ${princeBadgeHtml}
+              </div>
+              <div class="track-right">
+                <div class="vol-wrap">
+                  <span>Vol</span>
+                  <input data-act="volume" type="range" min="0" max="1" step="0.05" value="${track.volume}" />
+                </div>
+                <button data-act="mute" class="sq-btn ${track.muted ? 'muted' : ''}" title="Dempen (Mute)">M</button>
+                <button data-act="solo" class="sq-btn ${track.solo ? 'solo' : ''}" title="Alleen dit spoor horen (Solo)">S</button>
+                ${recBtnHtml}
+                <button data-act="edit" class="btn-edit-notes ${track.expanded ? 'open' : ''}">${track.expanded ? 'Sluit editor' : 'Bewerk noten'}</button>
+                <button data-act="dup" class="sq-btn" title="Dupliceer spoor">⧉</button>
+                <button data-act="del" class="sq-btn" title="Verwijder spoor" style="color:#fb7185;">🗑</button>
+              </div>
+            </div>
+          `;
+
+          // --- MINI-PREVIEW (PIANOROLL / BEAT) ---
+          html += `<div class="mini-timeline-wrap"><div class="mini-timeline" style="grid-template-columns:repeat(${totalSteps}, minmax(0, 1fr));">`;
+          for (let s = 0; s < totalSteps; s++) {
+            const notesAt = track.notes.filter((n) => s >= n.step && s < n.step + (n.len || 1));
+            let dots = '';
+            notesAt.slice(0, 3).forEach((n) => {
+              const norm = track.instrument === 'drums'
+                ? (DRUM_KIT.findIndex((d) => d.id === n.midi) / Math.max(1, DRUM_KIT.length - 1))
+                : 1 - Math.max(0, Math.min(1, (n.midi - 36) / 40));
+              const topPct = Math.round(norm * 68) + 6;
+              dots += `<span class="mini-dot" style="top:${topPct}%;height:5px;background:${inst.color};opacity:${s === n.step ? 1 : 0.55};"></span>`;
+            });
+            html += `<div data-step="${s}" class="mini-step ${s % 4 === 0 ? 'beat-start' : ''}">${dots}</div>`;
+          }
+          html += `</div></div>`;
+
+          // --- UITKLAPBARE NOTEN- OF DRUM-EDITOR ---
+          if (track.expanded) {
+            html += `<div class="track-editor">`;
+            if (track.instrument === 'drums') {
+              html += `
+                <div class="editor-toolbar">
+                  <span>Klik op een drumnaam om het geluid te horen, of klik op vakjes voor het ritme.</span>
+                  <div class="editor-toolbar-btns">
+                    <button data-act="drum-cycle" class="mini-btn" style="background:rgba(56,189,248,0.18);color:#7dd3fc;">🔀 Wissel patroon</button>
+                    <button data-act="drum-fill" class="mini-btn" style="background:rgba(245,158,11,0.18);color:#fcd34d;">✨ Vul maat automatisch</button>
+                    <button data-act="clear-notes" class="mini-btn" style="color:#fb7185;">Wis</button>
+                  </div>
+                </div>
+                <div class="grid-scroller">
+                  <div class="grid-row" style="grid-template-columns:118px repeat(${totalSteps}, minmax(0, 1fr));">
+                    <span></span>
+                    ${Array.from({ length: totalSteps }, (_, s) => `<span style="text-align:center;font-size:0.64rem;color:#64748b;font-family:monospace;">${s % 4 === 0 ? (Math.floor(s / 4) + 1) : '·'}</span>`).join('')}
+                  </div>
+              `;
+              DRUM_KIT.forEach((d) => {
+                html += `<div class="grid-row" style="grid-template-columns:118px repeat(${totalSteps}, minmax(0, 1fr));">`;
+                html += `<button type="button" data-preview-midi="${d.id}" class="grid-label" title="Klik om ${d.name} te horen"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${d.color};margin-right:6px;"></span>${d.name}</button>`;
+                for (let s = 0; s < totalSteps; s++) {
+                  const active = track.notes.some((n) => n.step === s && n.midi === d.id);
+                  const alt = Math.floor(s / 4) % 2 === 1;
+                  html += `<button type="button" data-cell-step="${s}" data-cell-midi="${d.id}" data-step="${s}" class="step-cell ${alt ? 'bar-alt' : ''} ${active ? 'active' : ''}" style="${active ? 'background:' + d.color : ''}"></button>`;
+                }
+                html += `</div>`;
+              });
+              html += `</div>`;
+            } else {
+              // Melodische editor: alleen de 9 zuivere noten van de gekozen toonsoort (hoog naar laag)
+              const baseOct = inst.isBass ? 2 : inst.isHigh ? 5 : 4;
+              const rows = getScaleSequence(project.scale, baseOct, 9).reverse();
+              html += `
+                <div class="editor-toolbar">
+                  <span>Alleen zuivere noten in <strong>${SCALES[project.scale].name}</strong> — klik om noten te plaatsen of te wissen.</span>
+                  <div class="editor-toolbar-btns">
+                    <button data-act="rec" class="mini-btn" style="background:rgba(244,63,94,0.22);color:#fda4af;">● Inspelen met toetsenbord</button>
+                    <button data-act="clear-notes" class="mini-btn" style="color:#fb7185;">Wis noten</button>
+                  </div>
+                </div>
+                <div class="grid-scroller">
+                  <div class="grid-row" style="grid-template-columns:56px repeat(${totalSteps}, minmax(0, 1fr));">
+                    <span></span>
+                    ${Array.from({ length: totalSteps }, (_, s) => `<span style="text-align:center;font-size:0.64rem;color:#64748b;font-family:monospace;">${s % 4 === 0 ? (Math.floor(s / 4) + 1) : '·'}</span>`).join('')}
+                  </div>
+              `;
+              rows.forEach((midi) => {
+                html += `<div class="grid-row" style="grid-template-columns:56px repeat(${totalSteps}, minmax(0, 1fr));">`;
+                html += `<button type="button" data-preview-midi="${midi}" class="grid-label" style="font-family:monospace;">${midiToName(midi)}</button>`;
+                for (let s = 0; s < totalSteps; s++) {
+                  const exact = track.notes.find((n) => n.step === s && n.midi === midi);
+                  const sustained = !exact && track.notes.some((n) => n.midi === midi && s > n.step && s < n.step + (n.len || 1));
+                  const alt = Math.floor(s / 4) % 2 === 1;
+                  html += `<button type="button" data-cell-step="${s}" data-cell-midi="${midi}" data-step="${s}" class="step-cell ${alt ? 'bar-alt' : ''} ${exact ? 'active' : ''} ${sustained ? 'sustain' : ''}" style="${exact || sustained ? 'background:' + inst.color : ''}"></button>`;
+                }
+                html += `</div>`;
+              });
+              html += `</div>`;
+            }
+            html += `</div>`;
+          }
+
+          card.innerHTML = html;
+
+          // --- EVENT HANDLERS PER SPOOR ---
+          card.addEventListener('click', () => {
+            if (project.selectedTrackId !== track.id) {
+              project.selectedTrackId = track.id;
+              if (track.instrument !== 'drums') dom.kbdTargetTrack.value = track.id;
+            }
+          });
+
+          card.querySelector('[data-act="rename"]').addEventListener('change', (e) => {
+            track.name = e.target.value.trim() || inst.name;
+            saveToLocal();
+            renderKeyboardDock();
+          });
+
+          card.querySelector('[data-act="instrument"]').addEventListener('change', (e) => {
+            const newInst = e.target.value;
+            const wasDrums = track.instrument === 'drums';
+            const meta = INSTRUMENTS[newInst] || {};
+            track.instrument = newInst;
+            if (newInst === 'drums' && !wasDrums) {
+              track.notes = buildDrumNotesFromPreset(DRUM_PRESETS[0], project.bars);
+            } else if (wasDrums && newInst !== 'drums') {
+              track.notes = [];
+            } else if (meta.isBass) {
+              track.notes = track.notes.map((n) => {
+                let m = n.midi;
+                while (m > 48) m -= 12;
+                while (m < 34) m += 12;
+                return { ...n, midi: m };
+              });
+            } else if (meta.isHigh) {
+              track.notes = track.notes.map((n) => {
+                let m = n.midi;
+                while (m < 67) m += 12;
+                while (m > 86) m -= 12;
+                return { ...n, midi: m };
+              });
+            } else if (!wasDrums) {
+              track.notes = track.notes.map((n) => {
+                let m = n.midi;
+                while (m < 55) m += 12;
+                while (m > 76) m -= 12;
+                return { ...n, midi: m };
+              });
+            }
+            saveToLocal();
+            renderAll();
+          });
+
+          card.querySelector('[data-act="volume"]').addEventListener('input', (e) => {
+            track.volume = Number(e.target.value);
+            saveToLocal();
+          });
+
+          card.querySelector('[data-act="mute"]').addEventListener('click', () => {
+            track.muted = !track.muted; saveToLocal(); renderTracks();
+          });
+          card.querySelector('[data-act="solo"]').addEventListener('click', () => {
+            track.solo = !track.solo; saveToLocal(); renderTracks();
+          });
+          card.querySelector('[data-act="edit"]').addEventListener('click', () => {
+            track.expanded = !track.expanded;
+            project.selectedTrackId = track.id;
+            saveToLocal();
+            renderTracks();
+          });
+          card.querySelector('[data-act="dup"]').addEventListener('click', () => {
+            const copy = createTrack({
+              name: track.name + ' (kopie)',
+              instrument: track.instrument,
+              notes: track.notes.map((n) => ({ ...n })),
+              volume: track.volume,
+              presetIdx: track.presetIdx,
+            });
+            project.tracks.push(copy);
+            saveToLocal();
+            renderAll();
+            showToast('Spoor gedupliceerd');
+          });
+          card.querySelector('[data-act="del"]').addEventListener('click', () => {
+            if (kbdRecordTrackId === track.id) stopKeyboardRecording(false);
+            project.tracks = project.tracks.filter((t) => t.id !== track.id);
+            if (project.tracks.length === 0 && isPlaying) stopPlayback();
+            saveToLocal();
+            renderAll();
+          });
+
+          card.querySelectorAll('[data-act="rec"]').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              startKeyboardRecording(track.id);
+            });
+          });
+
+          const btnClear = card.querySelector('[data-act="clear-notes"]');
+          if (btnClear) {
+            btnClear.addEventListener('click', () => {
+              track.notes = []; saveToLocal(); renderTracks();
+            });
+          }
+
+          // Drum-editor: Wissel patroon & Vul maat automatisch
+          const btnCycle = card.querySelector('[data-act="drum-cycle"]');
+          if (btnCycle) {
+            btnCycle.addEventListener('click', () => {
+              track.presetIdx = ((track.presetIdx || 0) + 1) % DRUM_PRESETS.length;
+              const p = DRUM_PRESETS[track.presetIdx];
+              track.notes = buildDrumNotesFromPreset(p, project.bars);
+              track.name = `Drums (${p.name})`;
+              saveToLocal();
+              renderTracks();
+              showToast(`Drumpatroon gewisseld naar ${p.name}`, 'info');
+            });
+          }
+
+          const btnFill = card.querySelector('[data-act="drum-fill"]');
+          if (btnFill) {
+            btnFill.addEventListener('click', () => {
+              // Voeg een lekkere drumfill toe op de laatste 4 stappen van het patroon
+              const fillStart = totalSteps - 4;
+              track.notes = track.notes.filter((n) => n.step < fillStart);
+              track.notes.push(
+                { step: fillStart, midi: 38, len: 1 },
+                { step: fillStart + 1, midi: 45, len: 1 },
+                { step: fillStart + 2, midi: 45, len: 1 },
+                { step: fillStart + 3, midi: 38, len: 1 },
+                { step: fillStart + 3, midi: 39, len: 1 },
+                { step: 0, midi: 49, len: 1 } // Crash terug op maat 1!
+              );
+              saveToLocal();
+              renderTracks();
+              showToast('Automatische drumfill toegevoegd aan het einde van de maat!', 'success');
+            });
+          }
+
+          // Klik op drum- of nootnaam = directe preview
+          card.querySelectorAll('[data-preview-midi]').forEach((lbl) => {
+            lbl.addEventListener('click', () => {
+              ensureAudio();
+              soundEngine.playNote(track.instrument, Number(lbl.dataset.previewMidi), audioCtx.currentTime, 0.3, track.volume);
+            });
+          });
+
+          // Klik op gridcel = aan/uit + direct horen
+          card.querySelectorAll('[data-cell-step]').forEach((cell) => {
+            cell.addEventListener('click', () => {
+              ensureAudio();
+              const step = Number(cell.dataset.cellStep);
+              const midi = Number(cell.dataset.cellMidi);
+              const idx = track.notes.findIndex((n) => n.step === step && n.midi === midi);
+              if (idx > -1) {
+                track.notes.splice(idx, 1);
+              } else {
+                track.notes.push({ step, midi, len: 1 });
+                soundEngine.playNote(track.instrument, midi, audioCtx.currentTime, 0.25, track.volume);
+              }
+              saveToLocal();
+              renderTracks();
+            });
+          });
+
+          dom.tracksList.appendChild(card);
+        });
+      }
+
+      function renderAll() {
+        renderTopbar();
+        renderTracks();
+        renderKeyboardDock();
+      }
+
+      // =======================================================================
+      // 14. EVENT LISTENERS & FYSIEK TOETSENBORD
+      // =======================================================================
+      function bindEvents() {
+        dom.btnPlay.addEventListener('click', () => (isPlaying ? stopPlayback() : startPlayback()));
+
+        // BPM bediening
+        const setBpm = (val) => {
+          project.bpm = Math.max(60, Math.min(160, Math.round(val)));
+          renderTopbar();
+          saveToLocal();
+        };
+        dom.bpmSlider.addEventListener('input', (e) => setBpm(Number(e.target.value)));
+        dom.btnBpmMinus.addEventListener('click', () => setBpm(project.bpm - 2));
+        dom.btnBpmPlus.addEventListener('click', () => setBpm(project.bpm + 2));
+        dom.btnTap.addEventListener('click', () => {
+          const now = Date.now();
+          if (tapTimes.length && now - tapTimes[tapTimes.length - 1] > 2000) tapTimes = [];
+          tapTimes.push(now);
+          if (tapTimes.length > 5) tapTimes.shift();
+          if (tapTimes.length >= 2) {
+            let sum = 0;
+            for (let i = 1; i < tapTimes.length; i++) sum += tapTimes[i] - tapTimes[i - 1];
+            setBpm(60000 / (sum / (tapTimes.length - 1)));
+          }
+        });
+
+        // 2 / 4 maten
+        document.querySelectorAll('[data-bars]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const nb = Number(btn.dataset.bars);
+            if (nb === project.bars) return;
+            if (nb === 4 && project.bars === 2) {
+              project.tracks.forEach((t) => {
+                const extra = t.notes.filter((n) => !(t.instrument === 'drums' && n.midi === 49)).map((n) => ({ ...n, step: n.step + 32 }));
+                t.notes = [...t.notes, ...extra];
+              });
+            } else {
+              project.tracks.forEach((t) => { t.notes = t.notes.filter((n) => n.step < 32); });
+            }
+            project.bars = nb;
+            currentStep = currentStep % getTotalSteps();
+            saveToLocal();
+            renderAll();
+          });
+        });
+
+        // Toonsoort wisselen (snapt bestaande melodieën optioneel mee)
+        dom.selectScale.addEventListener('change', (e) => {
+          project.scale = e.target.value;
+          project.tracks.forEach((t) => {
+            if (t.instrument !== 'drums') {
+              t.notes = t.notes.map((n) => ({ ...n, midi: snapMidiToScale(n.midi, project.scale) }));
+            }
+          });
+          saveToLocal();
+          renderAll();
+          showToast(`Toonsoort ingesteld op ${SCALES[project.scale].name}`);
+        });
+
+        // Metronoom & Galm
+        dom.btnMetronome.addEventListener('click', () => {
+          project.metronome = !project.metronome;
+          saveToLocal();
+          renderTopbar();
+        });
+        dom.btnReverb.addEventListener('click', () => {
+          project.reverb = !project.reverb;
+          if (soundEngine) soundEngine.setReverb(project.reverb);
+          saveToLocal();
+          renderTopbar();
+        });
+
+        // JSON Opslaan / Laden & WAV Export
+        dom.btnSaveJson.addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `SimpelStudio-project-${project.bpm}bpm.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 3000);
+          showToast('Projectbestand (.json) opgeslagen!', 'success');
+        });
+
+        dom.fileLoadJson.addEventListener('change', async (e) => {
+          const f = e.target.files[0];
+          if (!f) return;
+          try {
+            const text = await f.text();
+            const parsed = JSON.parse(text);
+            if (!parsed || !Array.isArray(parsed.tracks)) throw new Error();
+            stopPlayback();
+            project = {
+              bpm: Number(parsed.bpm) || 112,
+              bars: parsed.bars === 4 ? 4 : 2,
+              scale: SCALES[parsed.scale] ? parsed.scale : 'C_maj',
+              metronome: Boolean(parsed.metronome),
+              reverb: parsed.reverb !== undefined ? Boolean(parsed.reverb) : true,
+              selectedTrackId: parsed.tracks[0]?.id ?? null,
+              tracks: parsed.tracks,
+            };
+            saveToLocal();
+            renderAll();
+            showToast(`Project "${f.name}" geladen!`, 'success');
+          } catch (_) {
+            showToast('Ongeldig projectbestand.', 'error');
+          }
+          e.target.value = '';
+        });
+
+        dom.btnExportWav.addEventListener('click', exportToWav);
+
+        // Hero & Quick-Add knoppen
+        dom.btnOpenAudioModal.addEventListener('click', () => openAudioModal('upload'));
+        dom.btnHeroKbdRec.addEventListener('click', createNewTrackAndOpenKeyboardRec);
+        dom.btnLoadDemo.addEventListener('click', () => loadDemoProject(true));
+        dom.btnClearProject.addEventListener('click', () => openModal(dom.modalConfirmClear));
+        dom.btnConfirmClearOk.addEventListener('click', () => {
+          stopPlayback();
+          project.tracks = [];
+          project.selectedTrackId = null;
+          saveToLocal();
+          renderAll();
+          closeModal(dom.modalConfirmClear);
+          showToast('Project leeggemaakt');
+        });
+
+        dom.btnQuickBeat.addEventListener('click', () => openPresetModal('beat'));
+        dom.btnQuickBass.addEventListener('click', () => openPresetModal('bass'));
+        dom.btnQuickChords.addEventListener('click', () => openPresetModal('chords'));
+        dom.btnQuickPrince.addEventListener('click', addPrinceGr700Track);
+        dom.btnQuickUpload.addEventListener('click', () => openAudioModal('upload'));
+        dom.btnQuickKbd.addEventListener('click', createNewTrackAndOpenKeyboardRec);
+
+        // Keyboard dock knoppen
+        dom.btnToggleKbd.addEventListener('click', () => setKeyboardDockOpen(!dom.keyboardDock.classList.contains('open')));
+        dom.btnKbdOctDown.addEventListener('click', () => { kbdOctave = Math.max(2, kbdOctave - 1); renderKeyboardDock(); });
+        dom.btnKbdOctUp.addEventListener('click', () => { kbdOctave = Math.min(6, kbdOctave + 1); renderKeyboardDock(); });
+        dom.btnKbdRecord.addEventListener('click', () => startKeyboardRecording(dom.kbdTargetTrack.value || null));
+
+        document.querySelectorAll('[data-recmode]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            kbdRecordMode = btn.dataset.recmode;
+            document.querySelectorAll('[data-recmode]').forEach((b) => b.classList.toggle('active', b.dataset.recmode === kbdRecordMode));
+          });
+        });
+
+        // Audio modal tabs, drag & drop en microfoon
+        dom.tabAudioUpload.addEventListener('click', () => switchAudioTab('upload'));
+        dom.tabAudioMic.addEventListener('click', () => switchAudioTab('mic'));
+
+        dom.audioDropzone.addEventListener('click', () => dom.inputAudioFile.click());
+        dom.audioDropzone.addEventListener('dragover', (e) => { e.preventDefault(); dom.audioDropzone.classList.add('dragover'); });
+        dom.audioDropzone.addEventListener('dragleave', () => dom.audioDropzone.classList.remove('dragover'));
+        dom.audioDropzone.addEventListener('drop', async (e) => {
+          e.preventDefault();
+          dom.audioDropzone.classList.remove('dragover');
+          const file = e.dataTransfer.files[0];
+          if (file) processUploadedOrRecordedAudio(await file.arrayBuffer(), file.name);
+        });
+        dom.inputAudioFile.addEventListener('change', async (e) => {
+          const file = e.target.files[0];
+          if (file) processUploadedOrRecordedAudio(await file.arrayBuffer(), file.name);
+          e.target.value = '';
+        });
+
+        dom.btnMicStart.addEventListener('click', startMicRecording);
+        dom.btnMicStop.addEventListener('click', () => { if (micRecorder && micRecorder.state === 'recording') micRecorder.stop(); });
+        dom.btnPreviewConv.addEventListener('click', previewConverted);
+        dom.btnApplyConv.addEventListener('click', () => {
+          const notes = buildConvertedNotes(selectedConvInst);
+          const instName = INSTRUMENTS[selectedConvInst].name;
+          const t = createTrack({ name: `Mijn deuntje (${instName})`, instrument: selectedConvInst, notes, volume: 0.84, expanded: true });
+          project.tracks.unshift(t);
+          project.selectedTrackId = t.id;
+          saveToLocal();
+          renderAll();
+          closeModal(dom.modalAudio);
+          showToast(`Omgezet naar ${instName} en toegevoegd!`, 'success');
+          if (!isPlaying) startPlayback();
+        });
+
+        // Sluit modals
+        document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.closeModal;
+            if (id === 'modal-audio') cleanupMic();
+            closeModal($(id));
+          });
+        });
+
+        // Fysiek toetsenbord: Spatie = Play/Stop, A-L = Speel/Opnemen, Z/X = Octaaf
+        document.addEventListener('keydown', (e) => {
+          if (e.repeat) return;
+          if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+
+          if (e.code === 'Space') {
+            e.preventDefault();
+            if (isKbdRecording || isKbdCountingDown) stopKeyboardRecording(true);
+            else if (isPlaying) stopPlayback();
+            else startPlayback();
+            return;
+          }
+
+          const k = e.key.toUpperCase();
+          if (k === 'Z') { kbdOctave = Math.max(2, kbdOctave - 1); renderKeyboardDock(); return; }
+          if (k === 'X') { kbdOctave = Math.min(6, kbdOctave + 1); renderKeyboardDock(); return; }
+
+          const idx = KBD_LETTERS.indexOf(k);
+          if (idx > -1) {
+            const seq = getScaleSequence(project.scale, kbdOctave, 9);
+            handleKeyboardNoteOn(idx, seq[idx]);
+          }
+        });
+
+        document.addEventListener('keyup', (e) => {
+          const idx = KBD_LETTERS.indexOf(e.key.toUpperCase());
+          if (idx > -1) handleKeyboardNoteOff(idx);
+        });
+      }
+
+      // =======================================================================
+      // 15. INITIALISATIE
+      // =======================================================================
+      function init() {
+        bindEvents();
+        const loaded = loadFromLocal();
+        if (!loaded || project.tracks.length === 0) {
+          loadDemoProject(false);
+        } else {
+          renderAll();
+        }
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,229 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account root document anchoring cross-device sync across desktop, mobile, and tablet.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "displayName", "createdAt", "updatedAt"]
+    },
+    "StudioState": {
+      "title": "StudioState",
+      "description": "Synced SimpelStudio project state (tempo, bars, scale, master volume, and tracks).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bpm": {
+          "type": "number"
+        },
+        "bars": {
+          "type": "number"
+        },
+        "scale": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "volume": {
+          "type": "number"
+        },
+        "tracks": {
+          "type": "array",
+          "description": "Bounded list of up to 24 instrument or drum tracks"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "bpm", "bars", "scale", "volume", "tracks", "createdAt", "updatedAt"]
+    },
+    "SudokuState": {
+      "title": "SudokuState",
+      "description": "Synced Sudoku Pro active board and per-difficulty statistics.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["makkelijk", "gemiddeld", "moeilijk", "expert"],
+          "maxLength": 16
+        },
+        "puzzleStr": {
+          "type": "string",
+          "minLength": 81,
+          "maxLength": 81,
+          "pattern": "^[0-9]{81}$"
+        },
+        "solutionStr": {
+          "type": "string",
+          "minLength": 81,
+          "maxLength": 81,
+          "pattern": "^[1-9]{81}$"
+        },
+        "boardStr": {
+          "type": "string",
+          "minLength": 81,
+          "maxLength": 81,
+          "pattern": "^[0-9]{81}$"
+        },
+        "mistakes": {
+          "type": "number"
+        },
+        "hintsUsed": {
+          "type": "number"
+        },
+        "elapsedSeconds": {
+          "type": "number"
+        },
+        "isCompleted": {
+          "type": "boolean"
+        },
+        "stats": {
+          "type": "object",
+          "description": "Statistics map keyed by difficulty"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "difficulty",
+        "puzzleStr",
+        "solutionStr",
+        "boardStr",
+        "mistakes",
+        "hintsUsed",
+        "elapsedSeconds",
+        "isCompleted",
+        "stats",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KijkkompasCloudState": {
+      "title": "KijkkompasCloudState",
+      "description": "Synced Kijkkompas watchlist, active series, ratings, skipped titles, and curated selections.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "medium": {
+          "type": "string",
+          "enum": ["series", "films"],
+          "maxLength": 12
+        },
+        "period": {
+          "type": "string",
+          "enum": ["mix", "recent"],
+          "maxLength": 12
+        },
+        "genre": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "currentlyFollowing": {
+          "type": "object",
+          "description": "Optional active following series object or null"
+        },
+        "watchlist": {
+          "type": "array",
+          "description": "Bounded watchlist up to 200 items"
+        },
+        "ratings": {
+          "type": "array",
+          "description": "Bounded ratings list up to 500 items"
+        },
+        "skipped": {
+          "type": "array",
+          "description": "Bounded list of skipped title strings up to 300 items"
+        },
+        "selections": {
+          "type": "object",
+          "description": "Map of 4 selection slots (films_mix, films_recent, series_mix, series_recent)"
+        },
+        "lastRefresh": {
+          "type": "object",
+          "description": "Map of refresh labels for the 4 selection slots"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "medium",
+        "period",
+        "genre",
+        "watchlist",
+        "ratings",
+        "skipped",
+        "selections",
+        "lastRefresh",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private owner-only root profile anchoring subcollection access"
+    },
+    "/users/{userId}/studio/{docId}": {
+      "schema": { "$ref": "#/entities/StudioState" },
+      "description": "SimpelStudio synced project document (docId = 'current')"
+    },
+    "/users/{userId}/sudoku/{docId}": {
+      "schema": { "$ref": "#/entities/SudokuState" },
+      "description": "Sudoku Pro synced board and statistics document (docId = 'current')"
+    },
+    "/users/{userId}/kijkkompas/{docId}": {
+      "schema": { "$ref": "#/entities/KijkkompasCloudState" },
+      "description": "Kijkkompas synced watchlist, ratings, skipped list, and selections (docId = 'current')"
+    }
+  }
+}

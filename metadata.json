@@ -1,0 +1,6 @@
+{
+  "name": "AppCollectie — SimpelStudio, Sudoku Pro & Kijkkompas",
+  "description": "Jouw drie zelfgemaakte web-apps samengebracht als installeerbare applicaties: SimpelStudio (muziekmaker), Sudoku Pro (logische puzzel) en Kijkkompas (film- & seriecurator).",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

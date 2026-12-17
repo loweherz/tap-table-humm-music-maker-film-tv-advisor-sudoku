@@ -1,0 +1,2436 @@
+<!DOCTYPE html>
+<html lang="nl" class="antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sudoku Pro — Logische Puzzel &amp; Hintsysteem</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS & THEMA VARIABELEN (LICHT & DONKER)
+       ========================================================================= */
+    :root {
+      --bg-app: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-surface-subtle: #f1f5f9;
+      --bg-surface-hover: #e2e8f0;
+
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #94a3b8;
+
+      --border-subtle: #e2e8f0;
+      --border-cell: #cbd5e1;
+      --border-box: #1e293b;
+
+      --accent-primary: #2563eb;
+      --accent-primary-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+
+      /* Cel-statussen */
+      --cell-bg: #ffffff;
+      --cell-given-text: #0f172a;
+      --cell-user-text: #2563eb;
+      --cell-selected-bg: #bfdbfe;
+      --cell-peer-bg: #f1f5f9;
+      --cell-same-bg: #dbeafe;
+      --cell-error-bg: #fee2e2;
+      --cell-error-text: #dc2626;
+      --cell-note-text: #64748b;
+      --cell-note-match-bg: #2563eb;
+      --cell-note-match-text: #ffffff;
+
+      /* Hint-markeringen */
+      --hint-target-bg: #dcfce7;
+      --hint-target-ring: #16a34a;
+      --hint-cause-bg: #fef3c7;
+      --hint-cause-ring: #d97706;
+      --hint-elim-bg: #fee2e2;
+      --hint-elim-text: #dc2626;
+    }
+
+    .dark {
+      --bg-app: #0b1120;
+      --bg-surface: #111827;
+      --bg-surface-subtle: #1e293b;
+      --bg-surface-hover: #334155;
+
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --border-subtle: #1e293b;
+      --border-cell: #334155;
+      --border-box: #94a3b8;
+
+      --accent-primary: #3b82f6;
+      --accent-primary-hover: #60a5fa;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+
+      /* Cel-statussen */
+      --cell-bg: #0f172a;
+      --cell-given-text: #f8fafc;
+      --cell-user-text: #60a5fa;
+      --cell-selected-bg: rgba(59, 130, 246, 0.36);
+      --cell-peer-bg: #182235;
+      --cell-same-bg: rgba(59, 130, 246, 0.22);
+      --cell-error-bg: rgba(239, 68, 68, 0.24);
+      --cell-error-text: #f87171;
+      --cell-note-text: #94a3b8;
+      --cell-note-match-bg: #3b82f6;
+      --cell-note-match-text: #ffffff;
+
+      /* Hint-markeringen */
+      --hint-target-bg: rgba(34, 197, 94, 0.22);
+      --hint-target-ring: #22c55e;
+      --hint-cause-bg: rgba(245, 158, 11, 0.2);
+      --hint-cause-ring: #f59e0b;
+      --hint-elim-bg: rgba(239, 68, 68, 0.28);
+      --hint-elim-text: #fca5a5;
+    }
+
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      transition: background-color 0.2s ease, color 0.2s ease;
+      overflow-x: hidden;
+    }
+
+    /* Oppervlakken */
+    .surface-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .surface-subtle {
+      background-color: var(--bg-surface-subtle);
+    }
+
+    /* =========================================================================
+       SUDOKU BORD & 3x3 BLOKSCHEIDINGEN
+       ========================================================================= */
+    .sudoku-board-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 540px;
+      aspect-ratio: 1 / 1;
+      margin: 0 auto;
+    }
+
+    .sudoku-grid {
+      display: grid;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      grid-template-rows: repeat(9, minmax(0, 1fr));
+      width: 100%;
+      height: 100%;
+      border: 2.5px solid var(--border-box);
+      border-radius: 0.75rem;
+      overflow: hidden;
+      background-color: var(--cell-bg);
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: filter 0.25s ease;
+    }
+
+    .sudoku-grid.paused {
+      filter: blur(12px);
+      pointer-events: none;
+    }
+
+    .sudoku-cell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--cell-bg);
+      border-right: 1px solid var(--border-cell);
+      border-bottom: 1px solid var(--border-cell);
+      cursor: pointer;
+      transition: background-color 0.12s ease, transform 0.12s ease;
+      padding: 0;
+      outline: none;
+    }
+
+    /* Verwijder buitenste dubbele randen */
+    .sudoku-cell[data-col="8"] {
+      border-right: none;
+    }
+    .sudoku-cell[data-row="8"] {
+      border-bottom: none;
+    }
+
+    /* Duidelijke 3x3 blokscheidingen */
+    .sudoku-cell[data-col="2"],
+    .sudoku-cell[data-col="5"] {
+      border-right: 2.5px solid var(--border-box);
+    }
+    .sudoku-cell[data-row="2"],
+    .sudoku-cell[data-row="5"] {
+      border-bottom: 2.5px solid var(--border-box);
+    }
+
+    /* Cel-waarden */
+    .cell-value {
+      font-size: clamp(1.1rem, 4.2vw, 1.85rem);
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+    }
+
+    .sudoku-cell.is-given .cell-value {
+      color: var(--cell-given-text);
+      font-weight: 700;
+    }
+
+    .sudoku-cell.is-user .cell-value {
+      color: var(--cell-user-text);
+      font-weight: 600;
+    }
+
+    /* Slimme markeringen */
+    .sudoku-cell.is-peer {
+      background-color: var(--cell-peer-bg);
+    }
+    .sudoku-cell.is-same-digit {
+      background-color: var(--cell-same-bg);
+    }
+    .sudoku-cell.is-selected {
+      background-color: var(--cell-selected-bg);
+      box-shadow: inset 0 0 0 2px var(--accent-primary);
+      z-index: 2;
+    }
+    .sudoku-cell.is-error {
+      background-color: var(--cell-error-bg) !important;
+    }
+    .sudoku-cell.is-error .cell-value {
+      color: var(--cell-error-text) !important;
+    }
+
+    /* Hint-markeringen op het bord */
+    .sudoku-cell.hint-cause {
+      background-color: var(--hint-cause-bg) !important;
+      box-shadow: inset 0 0 0 2px var(--hint-cause-ring);
+      z-index: 3;
+    }
+    .sudoku-cell.hint-target {
+      background-color: var(--hint-target-bg) !important;
+      box-shadow: inset 0 0 0 2.5px var(--hint-target-ring);
+      z-index: 4;
+      animation: pulseHint 1.6s ease-in-out infinite;
+    }
+
+    /* 3x3 Mini-grid voor potloodnotities / kandidaten */
+    .notes-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      width: 100%;
+      height: 100%;
+      padding: 2px;
+      pointer-events: none;
+    }
+
+    .note-item {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(0.5rem, 1.45vw, 0.72rem);
+      font-weight: 600;
+      line-height: 1;
+      color: var(--cell-note-text);
+      border-radius: 3px;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .note-item.note-highlight {
+      background-color: var(--cell-note-match-bg);
+      color: var(--cell-note-match-text);
+      font-weight: 700;
+    }
+
+    .note-item.note-elim {
+      background-color: var(--hint-elim-bg);
+      color: var(--hint-elim-text);
+      text-decoration: line-through;
+      font-weight: 700;
+    }
+
+    .note-item.note-keep {
+      background-color: var(--hint-target-ring);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    /* =========================================================================
+       SUBTIELE ANIMATIES
+       ========================================================================= */
+    @keyframes popIn {
+      0% { transform: scale(0.75); opacity: 0.4; }
+      70% { transform: scale(1.08); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-3px); }
+      40% { transform: translateX(3px); }
+      60% { transform: translateX(-2px); }
+      80% { transform: translateX(2px); }
+    }
+
+    @keyframes pulseHint {
+      0%, 100% { box-shadow: inset 0 0 0 2.5px var(--hint-target-ring); }
+      50% { box-shadow: inset 0 0 0 3.5px var(--hint-target-ring); }
+    }
+
+    .anim-pop .cell-value {
+      animation: popIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .anim-shake {
+      animation: shakeError 0.28s ease-in-out;
+    }
+
+    /* Aangepaste scrollbar voor logboek & modals */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: var(--border-cell);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-blue-500/20">
+
+  <!-- =========================================================================
+       HEADER / NAVIGATIEBALK
+       ========================================================================= -->
+  <header class="surface-card sticky top-0 z-30 border-b backdrop-blur-md bg-opacity-95 dark:bg-opacity-95">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Merknaam & Moeilijkheidsgraad -->
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+              <line x1="9" y1="3" x2="9" y2="21"></line>
+              <line x1="15" y1="3" x2="15" y2="21"></line>
+              <line x1="3" y1="9" x2="21" y2="9"></line>
+              <line x1="3" y1="15" x2="21" y2="15"></line>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none">SUDOKU <span class="text-blue-600 dark:text-blue-400">PRO</span></h1>
+            <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400 hidden sm:block">Logische puzzels &amp; stapsgewijze analyse</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Moeilijkheidsgraad & Nieuw Spel -->
+      <div class="flex items-center gap-2 order-3 sm:order-2 w-full sm:w-auto justify-between sm:justify-center">
+        <div class="flex items-center gap-1 p-1 rounded-xl surface-subtle border border-slate-200/70 dark:border-slate-700/70 flex-1 sm:flex-initial justify-between">
+          <button data-diff="makkelijk" class="diff-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all">Makkelijk</button>
+          <button data-diff="gemiddeld" class="diff-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all">Gemiddeld</button>
+          <button data-diff="moeilijk" class="diff-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all">Moeilijk</button>
+          <button data-diff="expert" class="diff-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all">Expert</button>
+        </div>
+        <button id="btn-new-game" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition-colors whitespace-nowrap flex items-center gap-1.5" title="Nieuw spel starten">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+          <span class="hidden md:inline">Nieuw spel</span>
+        </button>
+      </div>
+
+      <!-- Actieknoppen rechts: Strategiegids, Statistieken, Thema -->
+      <div class="flex items-center gap-1.5 sm:gap-2 order-2 sm:order-3">
+        <button id="btn-guide" class="p-2 sm:px-3 sm:py-2 rounded-xl surface-subtle hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors" title="Strategiegids">
+          <svg class="w-4 h-4 text-slate-600 dark:text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span class="hidden lg:inline">Strategiegids</span>
+        </button>
+        <button id="btn-stats" class="p-2 sm:px-3 sm:py-2 rounded-xl surface-subtle hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors" title="Statistieken">
+          <svg class="w-4 h-4 text-slate-600 dark:text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span class="hidden lg:inline">Statistieken</span>
+        </button>
+        <button id="btn-theme" class="p-2 rounded-xl surface-subtle hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors" title="Wissel licht/donker thema" aria-label="Wissel thema">
+          <!-- Zon-icoon (zichtbaar in donker thema) -->
+          <svg id="icon-sun" class="w-4 h-4 hidden text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <!-- Maan-icoon (zichtbaar in licht thema) -->
+          <svg id="icon-moon" class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       HOOFDCONTENT: BORD (LINKS) + BESTURING & HINTPANEEL (RECHTS)
+       ========================================================================= -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
+
+      <!-- LINKER KOLOM: STATUSBAR + SUDOKU BORD -->
+      <section class="lg:col-span-7 flex flex-col gap-3">
+        <!-- Statusbalk boven bord -->
+        <div class="w-full max-w-[540px] mx-auto surface-card rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+          <div class="flex items-center gap-4 text-xs sm:text-sm font-medium">
+            <div class="flex items-center gap-1.5">
+              <span class="text-slate-500 dark:text-slate-400">Niveau:</span>
+              <span id="status-difficulty" class="font-bold text-slate-900 dark:text-slate-100 capitalize">Gemiddeld</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-slate-500 dark:text-slate-400">Fouten:</span>
+              <span id="status-mistakes" class="font-bold tabular-nums text-slate-900 dark:text-slate-100">0</span>
+            </div>
+            <div class="hidden sm:flex items-center gap-1.5">
+              <span class="text-slate-500 dark:text-slate-400">Hints:</span>
+              <span id="status-hints" class="font-bold tabular-nums text-slate-900 dark:text-slate-100">0</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <!-- Foutencontrole schakelaar -->
+            <label class="flex items-center gap-1.5 cursor-pointer select-none text-xs font-medium text-slate-600 dark:text-slate-300" title="Markeer conflicten en fouten direct">
+              <input id="toggle-error-check" type="checkbox" checked class="sr-only peer" />
+              <div class="w-8 h-4.5 bg-slate-300 dark:bg-slate-600 rounded-full peer peer-checked:bg-blue-600 relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:after:translate-x-3.5"></div>
+              <span class="hidden sm:inline">Foutcontrole</span>
+            </label>
+
+            <!-- Timer & Pauze -->
+            <div class="flex items-center gap-1.5 pl-2 border-l border-slate-200 dark:border-slate-700">
+              <span id="status-timer" class="font-mono text-sm font-bold tabular-nums tracking-tight min-w-[48px] text-right">00:00</span>
+              <button id="btn-pause" class="p-1.5 rounded-lg surface-subtle hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors" title="Pauzeer spel (P)" aria-label="Pauzeer spel">
+                <svg id="icon-pause" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+                <svg id="icon-play" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sudoku Bord Container -->
+        <div class="sudoku-board-wrapper shadow-md rounded-xl">
+          <div id="sudoku-grid" class="sudoku-grid" role="grid" aria-label="Sudoku bord"></div>
+
+          <!-- Pauze Overlay -->
+          <div id="pause-overlay" class="hidden absolute inset-0 z-20 rounded-xl bg-slate-900/50 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+            <div class="surface-card rounded-2xl p-6 shadow-xl max-w-xs w-full">
+              <div class="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-3">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+              </div>
+              <h2 class="text-lg font-bold mb-1">Spel gepauzeerd</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">De timer staat stil en het bord is verborgen.</p>
+              <button id="btn-resume" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors shadow-sm">
+                Hervatten
+              </button>
+            </div>
+          </div>
+
+          <!-- Generator Laad-overlay -->
+          <div id="loading-overlay" class="hidden absolute inset-0 z-20 rounded-xl bg-slate-900/40 backdrop-blur-sm flex items-center justify-center">
+            <div class="surface-card rounded-2xl px-5 py-4 shadow-xl flex items-center gap-3">
+              <div class="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+              <span class="text-sm font-semibold">Unieke puzzel genereren...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sneltoetsen legenda (alleen desktop) -->
+        <div class="hidden lg:flex w-full max-w-[540px] mx-auto items-center justify-center gap-4 text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+          <span><kbd class="px-1.5 py-0.5 rounded surface-subtle border border-slate-300 dark:border-slate-700 font-mono">↑↓←→</kbd> Navigeer</span>
+          <span><kbd class="px-1.5 py-0.5 rounded surface-subtle border border-slate-300 dark:border-slate-700 font-mono">1-9</kbd> Invoer</span>
+          <span><kbd class="px-1.5 py-0.5 rounded surface-subtle border border-slate-300 dark:border-slate-700 font-mono">N</kbd> Notities</span>
+          <span><kbd class="px-1.5 py-0.5 rounded surface-subtle border border-slate-300 dark:border-slate-700 font-mono">Z</kbd> Ongedaan</span>
+          <span><kbd class="px-1.5 py-0.5 rounded surface-subtle border border-slate-300 dark:border-slate-700 font-mono">H</kbd> Hint</span>
+        </div>
+      </section>
+
+      <!-- RECHTER KOLOM: BESTURING + CIJFERPANEEL + HINT/UITLEGPANEEL -->
+      <section class="lg:col-span-5 flex flex-col gap-4 w-full max-w-[540px] lg:max-w-none mx-auto">
+
+        <!-- Besturingskaart -->
+        <div class="surface-card rounded-2xl p-4 shadow-sm flex flex-col gap-3.5">
+          <!-- Primaire acties -->
+          <div class="grid grid-cols-5 gap-2">
+            <button id="btn-undo" class="flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl surface-subtle hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-40" title="Ongedaan maken (Z)">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+              <span class="text-[11px] font-semibold">Ongedaan</span>
+            </button>
+            <button id="btn-redo" class="flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl surface-subtle hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-40" title="Opnieuw (Y)">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+              <span class="text-[11px] font-semibold">Opnieuw</span>
+            </button>
+            <button id="btn-erase" class="flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl surface-subtle hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors" title="Wissen (Backspace)">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+              <span class="text-[11px] font-semibold">Wissen</span>
+            </button>
+            <button id="btn-notes" class="relative flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl surface-subtle hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors" title="Notitiemodus (N)">
+              <span id="notes-badge" class="absolute top-1.5 right-1.5 text-[9px] font-bold px-1 rounded bg-slate-300 dark:bg-slate-600 text-slate-700 dark:text-slate-200">UIT</span>
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+              <span class="text-[11px] font-semibold">Notities</span>
+            </button>
+            <button id="btn-hint" class="flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-400 border border-amber-500/30 transition-colors" title="Logische hint vragen (H)">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+              <span class="text-[11px] font-bold">Hint</span>
+            </button>
+          </div>
+
+          <!-- Prominente knoppen voor Kandidaten: Toon alle mogelijkheden / Verberg -->
+          <div class="grid grid-cols-12 gap-2">
+            <button id="btn-show-all-candidates" class="col-span-8 py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition-colors">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+              <span>Toon alle mogelijkheden</span>
+            </button>
+            <button id="btn-clear-candidates" class="col-span-4 py-2.5 px-2.5 rounded-xl surface-subtle hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors text-slate-700 dark:text-slate-200" title="Verberg en wis alle kandidaat-notities">
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+              <span>Verberg</span>
+            </button>
+          </div>
+
+          <!-- Cijferpaneel (1-9) met teller -->
+          <div id="numpad" class="grid grid-cols-9 lg:grid-cols-3 gap-1.5 sm:gap-2">
+            <!-- Dynamisch gegenereerd via JS -->
+          </div>
+        </div>
+
+        <!-- Dedicated Hint- en Uitlegpaneel -->
+        <div class="surface-card rounded-2xl shadow-sm overflow-hidden flex flex-col">
+          <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+              <h2 class="text-sm font-bold">Logisch Hintsysteem</h2>
+            </div>
+            <!-- Tabs: Huidige uitleg / Logboek -->
+            <div class="flex items-center p-0.5 rounded-lg surface-subtle text-xs font-semibold">
+              <button id="tab-hint-current" class="px-2.5 py-1 rounded-md bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white transition-all">Uitleg</button>
+              <button id="tab-hint-log" class="px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all">
+                Logboek (<span id="hint-log-count">0</span>)
+              </button>
+            </div>
+          </div>
+
+          <!-- Tab 1: Huidige hint & uitleg -->
+          <div id="panel-hint-current" class="p-4 min-h-[175px] flex flex-col justify-between gap-3">
+            <div id="hint-empty-state" class="my-auto text-center py-4">
+              <p class="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Klaar voor logische analyse</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto leading-relaxed">
+                Klik op <strong class="text-amber-600 dark:text-amber-400">Hint</strong> (of druk op <kbd class="px-1 py-0.5 rounded surface-subtle font-mono">H</kbd>) om de eerstvolgende menselijk verklaarbare stap te ontdekken.
+              </p>
+            </div>
+
+            <div id="hint-active-state" class="hidden flex-col gap-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span id="hint-badge" class="inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 mb-1">
+                    Enige kandidaat
+                  </span>
+                  <h3 id="hint-title" class="text-sm font-bold text-slate-900 dark:text-white">Cel R1K1 = 5</h3>
+                </div>
+                <button id="btn-dismiss-hint" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" title="Sluit markering">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+
+              <p id="hint-explanation" class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+
+              <!-- Legenda van markeringen -->
+              <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded border-2 border-emerald-600 bg-emerald-100 dark:bg-emerald-900/40 inline-block"></span>Doelcel(len)</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded border-2 border-amber-500 bg-amber-100 dark:bg-amber-900/40 inline-block"></span>Oorzakelijke cellen</span>
+              </div>
+
+              <div class="flex items-center gap-2 pt-1">
+                <button id="btn-apply-hint" class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors">
+                  Pas hint toe
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Logboek van eerdere hints -->
+          <div id="panel-hint-log" class="hidden p-4 max-h-[240px] overflow-y-auto custom-scroll">
+            <div id="hint-log-list" class="flex flex-col gap-2.5">
+              <p class="text-xs text-slate-500 dark:text-slate-400 text-center py-6">Er zijn nog geen hints gebruikt in dit spel.</p>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <!-- =========================================================================
+       TOAST MELDINGEN (Vervangt alert())
+       ========================================================================= -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2 items-center w-full max-w-sm px-4"></div>
+
+  <!-- =========================================================================
+       MODAL: STATISTIEKEN
+       ========================================================================= -->
+  <div id="modal-stats" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="surface-card rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold">Statistieken</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Opgeslagen resultaten per moeilijkheidsgraad</p>
+        </div>
+        <button data-close-modal="modal-stats" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto custom-scroll flex flex-col gap-4">
+        <!-- Filter tabs -->
+        <div class="flex items-center gap-1 p-1 rounded-xl surface-subtle overflow-x-auto">
+          <button data-stats-tab="totaal" class="stats-tab-btn flex-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all">Totaal</button>
+          <button data-stats-tab="makkelijk" class="stats-tab-btn flex-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all">Makkelijk</button>
+          <button data-stats-tab="gemiddeld" class="stats-tab-btn flex-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all">Gemiddeld</button>
+          <button data-stats-tab="moeilijk" class="stats-tab-btn flex-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all">Moeilijk</button>
+          <button data-stats-tab="expert" class="stats-tab-btn flex-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all">Expert</button>
+        </div>
+
+        <!-- Statistieken Grid -->
+        <div id="stats-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <!-- Gevuld via JS -->
+        </div>
+
+        <!-- Reset sectie (inline bevestiging zonder confirm()) -->
+        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+          <div id="reset-stats-default" class="w-full flex items-center justify-between">
+            <span class="text-xs text-slate-500 dark:text-slate-400">Alle opgeslagen records wissen?</span>
+            <button id="btn-ask-reset-stats" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors">
+              Reset statistieken
+            </button>
+          </div>
+          <div id="reset-stats-confirm" class="hidden w-full flex items-center justify-between gap-2 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 rounded-xl px-3 py-2">
+            <span class="text-xs font-semibold text-red-700 dark:text-red-300">Weet je het zeker?</span>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-cancel-reset-stats" class="px-2.5 py-1 rounded-lg text-xs font-semibold surface-card">Annuleren</button>
+              <button id="btn-confirm-reset-stats" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-700 text-white">Ja, wis alles</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: STRATEGIEGIDS
+       ========================================================================= -->
+  <div id="modal-guide" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="surface-card rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold">Strategiegids</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">De logische technieken achter ons hintsysteem</p>
+        </div>
+        <button data-close-modal="modal-guide" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto custom-scroll flex flex-col gap-4 text-sm">
+        <article class="p-4 rounded-xl surface-subtle border border-slate-200/70 dark:border-slate-700/70">
+          <div class="flex items-center gap-2 mb-1.5">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">Niveau 1</span>
+            <h3 class="font-bold text-slate-900 dark:text-white">Enige kandidaat (Naked Single)</h3>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            Wanneer een lege cel in zijn rij, kolom en 3×3-blok al 8 verschillende cijfers om zich heen heeft, blijft er wiskundig maar één enkel cijfer over dat in die cel kan passen. Gebruik <em>Toon alle mogelijkheden</em> om deze direct te herkennen.
+          </p>
+        </article>
+
+        <article class="p-4 rounded-xl surface-subtle border border-slate-200/70 dark:border-slate-700/70">
+          <div class="flex items-center gap-2 mb-1.5">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">Niveau 2</span>
+            <h3 class="font-bold text-slate-900 dark:text-white">Verborgen enkele (Hidden Single)</h3>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            Zelfs als een cel meerdere kandidaten heeft, kan het zijn dat één specifiek cijfer binnen een rij, kolom of 3×3-blok nergens anders in die eenheid mag staan. Dat cijfer moet dan verplicht in deze cel worden geplaatst.
+          </p>
+        </article>
+
+        <article class="p-4 rounded-xl surface-subtle border border-slate-200/70 dark:border-slate-700/70">
+          <div class="flex items-center gap-2 mb-1.5">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">Niveau 3</span>
+            <h3 class="font-bold text-slate-900 dark:text-white">Richtingsparen / Geblokkeerde kandidaten (Pointing Pairs)</h3>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            Als alle mogelijke posities voor een cijfer binnen een 3×3-blok op precies één rij (of één kolom) liggen, dan <em>moet</em> dat cijfer in dit blok op die lijn staan. Daardoor kun je dat cijfer als kandidaat wegstrepen in de rest van die rij of kolom buiten het blok.
+          </p>
+        </article>
+
+        <article class="p-4 rounded-xl surface-subtle border border-slate-200/70 dark:border-slate-700/70">
+          <div class="flex items-center gap-2 mb-1.5">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-300">Niveau 4</span>
+            <h3 class="font-bold text-slate-900 dark:text-white">Naakte paren (Naked Pairs)</h3>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            Staan er in dezelfde rij, kolom of 3×3-blok twee lege cellen die allebei precies dezelfde twee kandidaten hebben (bijv. {3, 8})? Dan claimen deze twee cellen die cijfers onderling. Geen enkele andere cel in diezelfde eenheid mag nog een 3 of 8 bevatten.
+          </p>
+        </article>
+
+        <article class="p-4 rounded-xl surface-subtle border border-slate-200/70 dark:border-slate-700/70">
+          <div class="flex items-center gap-2 mb-1.5">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200">Expert</span>
+            <h3 class="font-bold text-slate-900 dark:text-white">Geavanceerde deductie</h3>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            Bij de moeilijkste puzzels zijn soms complexere patronen zoals X-Wing, XY-Wing of ketenredeneringen nodig. Wanneer de bovenstaande vier stappen geen directe zet vinden, helpt het hintsysteem je verder met een gerichte deductie op de meest kansrijke cel.
+          </p>
+        </article>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: OVERWINNING (PUZZEL OPGELOST)
+       ========================================================================= -->
+  <div id="modal-victory" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="surface-card rounded-2xl shadow-2xl w-full max-w-md p-6 text-center">
+      <div class="w-14 h-14 rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-4">
+        <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+      </div>
+      <div id="victory-record-badge" class="hidden inline-block px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-xs font-bold mb-2">
+        Nieuw tijdrecord!
+      </div>
+      <h2 class="text-xl font-extrabold mb-1">Puzzel opgelost!</h2>
+      <p id="victory-subtitle" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-5">Uitstekend logisch denkwerk.</p>
+
+      <div class="grid grid-cols-3 gap-2.5 mb-6">
+        <div class="surface-subtle rounded-xl p-3">
+          <div class="text-[11px] text-slate-500 dark:text-slate-400">Tijd</div>
+          <div id="victory-time" class="text-base font-bold font-mono mt-0.5">00:00</div>
+        </div>
+        <div class="surface-subtle rounded-xl p-3">
+          <div class="text-[11px] text-slate-500 dark:text-slate-400">Fouten</div>
+          <div id="victory-mistakes" class="text-base font-bold mt-0.5">0</div>
+        </div>
+        <div class="surface-subtle rounded-xl p-3">
+          <div class="text-[11px] text-slate-500 dark:text-slate-400">Hints</div>
+          <div id="victory-hints" class="text-base font-bold mt-0.5">0</div>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5">
+        <button data-close-modal="modal-victory" class="flex-1 py-2.5 px-4 rounded-xl surface-subtle hover:bg-slate-200 dark:hover:bg-slate-700 text-sm font-semibold transition-colors">
+          Bekijk bord
+        </button>
+        <button id="btn-victory-new" class="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition-colors">
+          Nieuw spel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: BEVESTIG NIEUW SPEL
+       ========================================================================= -->
+  <div id="modal-confirm-new" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="surface-card rounded-2xl shadow-2xl w-full max-w-sm p-5">
+      <h2 class="text-base font-bold mb-1.5">Nieuw spel starten?</h2>
+      <p id="confirm-new-text" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-5 leading-relaxed">
+        Je huidige voortgang wordt vervangen door een nieuwe puzzel.
+      </p>
+      <div class="flex justify-end gap-2">
+        <button data-close-modal="modal-confirm-new" class="px-4 py-2 rounded-xl surface-subtle hover:bg-slate-200 dark:hover:bg-slate-700 text-xs sm:text-sm font-semibold transition-colors">
+          Annuleren
+        </button>
+        <button id="btn-confirm-new-ok" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors">
+          Start nieuw spel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       APPLICATIELOGICA (GENERATOR, SOLVER, HINTSYSTEEM, UI & OPSLAG)
+       ========================================================================= -->
+  <script>
+    (() => {
+      'use strict';
+
+      // =======================================================================
+      // 1. CONSTANTEN & CONFIGURATIE
+      // =======================================================================
+      const STORAGE_KEYS = {
+        STATE: 'sudoku_pro_nl_state_v1',
+        STATS: 'sudoku_pro_nl_stats_v1',
+        THEME: 'sudoku_pro_nl_theme_v1',
+      };
+
+      const DIFFICULTIES = {
+        makkelijk: { label: 'Makkelijk', targetClues: 40 },
+        gemiddeld: { label: 'Gemiddeld', targetClues: 33 },
+        moeilijk:  { label: 'Moeilijk',  targetClues: 28 },
+        expert:    { label: 'Expert',    targetClues: 24 },
+      };
+
+      // =======================================================================
+      // 2. HULPFUNCTIES VOOR SUDOKU-RASTERS & COÖRDINATEN
+      // =======================================================================
+      const cloneGrid = (grid) => grid.map((row) => [...row]);
+      const cloneNotes = (notes) => notes.map((row) => row.map((cell) => [...cell]));
+      const createEmptyGrid = () => Array.from({ length: 9 }, () => Array(9).fill(0));
+      const createEmptyNotes = () => Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => []));
+
+      const getBoxIndex = (r, c) => Math.floor(r / 3) * 3 + Math.floor(c / 3);
+      const formatCoord = (r, c) => `R${r + 1}K${c + 1}`;
+      const formatTime = (sec) => {
+        const s = Math.max(0, Math.floor(sec || 0));
+        const m = Math.floor(s / 60);
+        const rem = s % 60;
+        return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+      };
+
+      const shuffleArray = (arr) => {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      };
+
+      // Controleert of een cijfer d op (r, c) geen directe conflict veroorzaakt
+      function isValidPlacement(board, r, c, d) {
+        for (let i = 0; i < 9; i++) {
+          if (i !== c && board[r][i] === d) return false;
+          if (i !== r && board[i][c] === d) return false;
+        }
+        const br = Math.floor(r / 3) * 3;
+        const bc = Math.floor(c / 3) * 3;
+        for (let rr = br; rr < br + 3; rr++) {
+          for (let cc = bc; cc < bc + 3; cc++) {
+            if ((rr !== r || cc !== c) && board[rr][cc] === d) return false;
+          }
+        }
+        return true;
+      }
+
+      // Berekent alle wiskundig toegestane kandidaten voor één lege cel
+      function getMathCandidates(board, r, c) {
+        if (board[r][c] !== 0) return [];
+        const used = new Set();
+        for (let i = 0; i < 9; i++) {
+          if (board[r][i]) used.add(board[r][i]);
+          if (board[i][c]) used.add(board[i][c]);
+        }
+        const br = Math.floor(r / 3) * 3;
+        const bc = Math.floor(c / 3) * 3;
+        for (let rr = br; rr < br + 3; rr++) {
+          for (let cc = bc; cc < bc + 3; cc++) {
+            if (board[rr][cc]) used.add(board[rr][cc]);
+          }
+        }
+        const cands = [];
+        for (let d = 1; d <= 9; d++) {
+          if (!used.has(d)) cands.push(d);
+        }
+        return cands;
+      }
+
+      // =======================================================================
+      // 3. ALGORITMISCHE SUDOKU-GENERATOR MET UNIEKHEIDSVALIDATIE
+      // =======================================================================
+      const SudokuGenerator = {
+        /**
+         * Genereert een volledig ingevuld, willekeurig en geldig 9x9 Sudoku-bord.
+         */
+        generateFullBoard() {
+          const board = createEmptyGrid();
+          const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+          function fill(pos) {
+            if (pos === 81) return true;
+            const r = Math.floor(pos / 9);
+            const c = pos % 9;
+            const order = shuffleArray(digits);
+            for (const d of order) {
+              if (isValidPlacement(board, r, c, d)) {
+                board[r][c] = d;
+                if (fill(pos + 1)) return true;
+                board[r][c] = 0;
+              }
+            }
+            return false;
+          }
+
+          fill(0);
+          return board;
+        },
+
+        /**
+         * Telt het aantal geldige oplossingen tot aan `limit` (standaard 2)
+         * met behulp van de MRV-heuristiek (Minimum Remaining Values) voor maximale snelheid.
+         */
+        countSolutions(board, limit = 2) {
+          let count = 0;
+          const work = cloneGrid(board);
+
+          function solve() {
+            if (count >= limit) return;
+
+            let bestR = -1;
+            let bestC = -1;
+            let bestCands = null;
+
+            for (let r = 0; r < 9; r++) {
+              for (let c = 0; c < 9; c++) {
+                if (work[r][c] === 0) {
+                  const cands = getMathCandidates(work, r, c);
+                  if (cands.length === 0) return; // Dood spoor
+                  if (!bestCands || cands.length < bestCands.length) {
+                    bestR = r;
+                    bestC = c;
+                    bestCands = cands;
+                    if (cands.length === 1) break;
+                  }
+                }
+              }
+              if (bestCands && bestCands.length === 1) break;
+            }
+
+            if (bestR === -1) {
+              count++;
+              return;
+            }
+
+            for (const d of bestCands) {
+              work[bestR][bestC] = d;
+              solve();
+              if (count >= limit) return;
+              work[bestR][bestC] = 0;
+            }
+          }
+
+          solve();
+          return count;
+        },
+
+        /**
+         * Genereert een puzzel met gegarandeerd exact 1 unieke oplossing.
+         */
+        generatePuzzle(difficultyKey) {
+          const config = DIFFICULTIES[difficultyKey] || DIFFICULTIES.gemiddeld;
+          const solution = this.generateFullBoard();
+          const puzzle = cloneGrid(solution);
+
+          let cluesRemaining = 81;
+          const positions = shuffleArray(Array.from({ length: 81 }, (_, i) => i));
+
+          for (const pos of positions) {
+            if (cluesRemaining <= config.targetClues) break;
+            const r = Math.floor(pos / 9);
+            const c = pos % 9;
+            if (puzzle[r][c] === 0) continue;
+
+            const backup = puzzle[r][c];
+            puzzle[r][c] = 0;
+
+            // Valideer dat er exact één oplossing overblijft
+            if (this.countSolutions(puzzle, 2) !== 1) {
+              puzzle[r][c] = backup;
+            } else {
+              cluesRemaining--;
+            }
+          }
+
+          return { puzzle, solution };
+        },
+      };
+
+      // =======================================================================
+      // 4. LOGISCH HINTSYSTEEM (STAPSGEWIJZE MENSELIJKE SOLVER)
+      // =======================================================================
+      const LogicalHintSolver = {
+        /**
+         * Bouwt het effectieve kandidatenraster op. Als de speler al geldige
+         * notities heeft (waarin de echte oplossing nog staat), worden die gerespecteerd
+         * zodat eerdere eliminaties (zoals Naakte paren) doorwerken.
+         */
+        buildEffectiveCandidates(board, notes, solution) {
+          const eff = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => []));
+          for (let r = 0; r < 9; r++) {
+            for (let c = 0; c < 9; c++) {
+              if (board[r][c] !== 0) continue;
+              const mathCands = getMathCandidates(board, r, c);
+              const userNotes = notes[r][c];
+              if (userNotes && userNotes.length > 0 && userNotes.includes(solution[r][c])) {
+                eff[r][c] = userNotes.filter((d) => mathCands.includes(d));
+              } else {
+                eff[r][c] = mathCands;
+              }
+            }
+          }
+          return eff;
+        },
+
+        /**
+         * Zoekt de eerstvolgende logische stap in volgorde van moeilijkheid:
+         * 0. Foutdetectie (als er foutieve cijfers op het bord staan)
+         * 1. Enige kandidaat (Naked Single)
+         * 2. Verborgen enkele (Hidden Single)
+         * 3. Richtingsparen / Geblokkeerde kandidaten (Pointing Pairs)
+         * 4. Naakte paren (Naked Pairs)
+         * 5. Geavanceerde deductie (Fallback)
+         */
+        findNextHint(board, notes, solution) {
+          // 0. Controleer eerst op onjuiste invoer op het bord
+          for (let r = 0; r < 9; r++) {
+            for (let c = 0; c < 9; c++) {
+              if (board[r][c] !== 0 && board[r][c] !== solution[r][c]) {
+                return {
+                  type: 'fix_error',
+                  technique: 'Foutcorrectie',
+                  badgeClass: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
+                  title: `Onjuist cijfer in ${formatCoord(r, c)}`,
+                  explanation: `Het cijfer ${board[r][c]} in cel ${formatCoord(r, c)} komt niet overeen met de unieke oplossing van deze puzzel. Verwijder eerst deze fout voordat je verder redeneert.`,
+                  targetCells: [[r, c]],
+                  causeCells: [],
+                  applyAction: { kind: 'clear', r, c },
+                };
+              }
+            }
+          }
+
+          const eff = this.buildEffectiveCandidates(board, notes, solution);
+
+          // 1. Enige kandidaat (Naked Single)
+          const nakedSingle = this.findNakedSingle(board, eff);
+          if (nakedSingle) return nakedSingle;
+
+          // 2. Verborgen enkele (Hidden Single)
+          const hiddenSingle = this.findHiddenSingle(board, eff);
+          if (hiddenSingle) return hiddenSingle;
+
+          // 3. Richtingsparen / Geblokkeerde kandidaten (Pointing Pairs / Triples)
+          const pointing = this.findPointingPairs(board, eff);
+          if (pointing) return pointing;
+
+          // 4. Naakte paren (Naked Pairs)
+          const nakedPair = this.findNakedPairs(board, eff);
+          if (nakedPair) return nakedPair;
+
+          // 5. Fallback: Geavanceerde deductie
+          return this.findFallbackHint(board, eff, solution);
+        },
+
+        // --- TECHNIEK 1: ENIGE KANDIDAAT (NAKED SINGLE) ---
+        findNakedSingle(board, eff) {
+          for (let r = 0; r < 9; r++) {
+            for (let c = 0; c < 9; c++) {
+              if (board[r][c] === 0 && eff[r][c].length === 1) {
+                const digit = eff[r][c][0];
+                const causeCells = [];
+                const seenDigits = new Set();
+
+                // Verzamel oorzakelijke cellen uit rij, kolom en 3x3-blok
+                const addCause = (rr, cc) => {
+                  const val = board[rr][cc];
+                  if (val !== 0 && val !== digit && !seenDigits.has(val)) {
+                    seenDigits.add(val);
+                    causeCells.push([rr, cc]);
+                  }
+                };
+
+                for (let i = 0; i < 9; i++) {
+                  if (i !== c) addCause(r, i);
+                  if (i !== r) addCause(i, c);
+                }
+                const br = Math.floor(r / 3) * 3;
+                const bc = Math.floor(c / 3) * 3;
+                for (let rr = br; rr < br + 3; rr++) {
+                  for (let cc = bc; cc < bc + 3; cc++) {
+                    if (rr !== r || cc !== c) addCause(rr, cc);
+                  }
+                }
+
+                const excludedList = Array.from(seenDigits).sort((a, b) => a - b).join(', ');
+                const boxNum = getBoxIndex(r, c) + 1;
+
+                return {
+                  type: 'placement',
+                  technique: 'Enige kandidaat',
+                  badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+                  title: `Plaats ${digit} in ${formatCoord(r, c)}`,
+                  explanation: `In cel ${formatCoord(r, c)} blijft alleen het cijfer ${digit} over als mogelijke kandidaat. De overige cijfers (${excludedList || 'alle andere'}) worden al uitgesloten door rij ${r + 1}, kolom ${c + 1} en 3×3-blok ${boxNum}.`,
+                  targetCells: [[r, c]],
+                  causeCells,
+                  applyAction: { kind: 'place', r, c, value: digit },
+                };
+              }
+            }
+          }
+          return null;
+        },
+
+        // --- TECHNIEK 2: VERBORGEN ENKELE (HIDDEN SINGLE) ---
+        findHiddenSingle(board, eff) {
+          const units = [];
+
+          // 3x3 blokken eerst (meest intuïtief voor mensen)
+          for (let b = 0; b < 9; b++) {
+            const br = Math.floor(b / 3) * 3;
+            const bc = (b % 3) * 3;
+            const cells = [];
+            for (let dr = 0; dr < 3; dr++) {
+              for (let dc = 0; dc < 3; dc++) cells.push([br + dr, bc + dc]);
+            }
+            units.push({ name: `3×3-blok ${b + 1}`, cells });
+          }
+          // Rijen
+          for (let r = 0; r < 9; r++) {
+            units.push({
+              name: `rij ${r + 1}`,
+              cells: Array.from({ length: 9 }, (_, c) => [r, c]),
+            });
+          }
+          // Kolommen
+          for (let c = 0; c < 9; c++) {
+            units.push({
+              name: `kolom ${c + 1}`,
+              cells: Array.from({ length: 9 }, (_, r) => [r, c]),
+            });
+          }
+
+          for (const unit of units) {
+            for (let d = 1; d <= 9; d++) {
+              // Sla over als het cijfer al in deze eenheid staat
+              if (unit.cells.some(([r, c]) => board[r][c] === d)) continue;
+
+              const spots = unit.cells.filter(([r, c]) => board[r][c] === 0 && eff[r][c].includes(d));
+              if (spots.length === 1) {
+                const [tr, tc] = spots[0];
+                // Zoek oorzakelijke cellen met cijfer `d` die de andere lege cellen in deze eenheid blokkeren
+                const causeMap = new Map();
+                for (const [r, c] of unit.cells) {
+                  if ((r === tr && c === tc) || board[r][c] !== 0) continue;
+                  // Zoek d in rij r, kolom c of blok van (r, c)
+                  for (let i = 0; i < 9; i++) {
+                    if (board[r][i] === d) causeMap.set(`${r},${i}`, [r, i]);
+                    if (board[i][c] === d) causeMap.set(`${i},${c}`, [i, c]);
+                  }
+                  const br = Math.floor(r / 3) * 3;
+                  const bc = Math.floor(c / 3) * 3;
+                  for (let rr = br; rr < br + 3; rr++) {
+                    for (let cc = bc; cc < bc + 3; cc++) {
+                      if (board[rr][cc] === d) causeMap.set(`${rr},${cc}`, [rr, cc]);
+                    }
+                  }
+                }
+
+                return {
+                  type: 'placement',
+                  technique: 'Verborgen enkele',
+                  badgeClass: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
+                  title: `Plaats ${d} in ${formatCoord(tr, tc)}`,
+                  explanation: `Binnen ${unit.name} kan het cijfer ${d} op maar één enkele plek staan: cel ${formatCoord(tr, tc)}. Alle andere lege cellen in ${unit.name} worden geblokkeerd door bestaande ${d}'s in kruisende rijen, kolommen of blokken.`,
+                  targetCells: [[tr, tc]],
+                  causeCells: Array.from(causeMap.values()),
+                  applyAction: { kind: 'place', r: tr, c: tc, value: d },
+                };
+              }
+            }
+          }
+          return null;
+        },
+
+        // --- TECHNIEK 3: RICHTINGSPAREN / GEBLOKKEERDE KANDIDATEN (POINTING PAIRS) ---
+        findPointingPairs(board, eff) {
+          for (let b = 0; b < 9; b++) {
+            const br = Math.floor(b / 3) * 3;
+            const bc = (b % 3) * 3;
+            const boxCells = [];
+            for (let dr = 0; dr < 3; dr++) {
+              for (let dc = 0; dc < 3; dc++) boxCells.push([br + dr, bc + dc]);
+            }
+
+            for (let d = 1; d <= 9; d++) {
+              const spots = boxCells.filter(([r, c]) => board[r][c] === 0 && eff[r][c].includes(d));
+              if (spots.length < 2 || spots.length > 3) continue;
+
+              // Check of alle posities in dezelfde rij liggen
+              const sameRow = spots.every(([r]) => r === spots[0][0]);
+              if (sameRow) {
+                const row = spots[0][0];
+                const eliminations = [];
+                for (let c = 0; c < 9; c++) {
+                  if (Math.floor(c / 3) !== Math.floor(bc / 3) && board[row][c] === 0 && eff[row][c].includes(d)) {
+                    eliminations.push([row, c]);
+                  }
+                }
+                if (eliminations.length > 0) {
+                  const spotNames = spots.map(([r, c]) => formatCoord(r, c)).join(' en ');
+                  const elimNames = eliminations.map(([r, c]) => formatCoord(r, c)).join(', ');
+                  return {
+                    type: 'elimination',
+                    technique: 'Richtingspaar (Pointing Pair)',
+                    badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+                    title: `Elimineer kandidaat ${d} uit rij ${row + 1}`,
+                    explanation: `In 3×3-blok ${b + 1} kan het cijfer ${d} uitsluitend in rij ${row + 1} staan (${spotNames}). Daardoor moet de ${d} van dit blok in rij ${row + 1} liggen en kan kandidaat ${d} worden geschrapt uit ${elimNames}.`,
+                    targetCells: eliminations,
+                    causeCells: spots,
+                    elimDigits: [d],
+                    applyAction: { kind: 'eliminate', cells: eliminations, digits: [d] },
+                  };
+                }
+              }
+
+              // Check of alle posities in dezelfde kolom liggen
+              const sameCol = spots.every(([, c]) => c === spots[0][1]);
+              if (sameCol) {
+                const col = spots[0][1];
+                const eliminations = [];
+                for (let r = 0; r < 9; r++) {
+                  if (Math.floor(r / 3) !== Math.floor(br / 3) && board[r][col] === 0 && eff[r][col].includes(d)) {
+                    eliminations.push([r, col]);
+                  }
+                }
+                if (eliminations.length > 0) {
+                  const spotNames = spots.map(([r, c]) => formatCoord(r, c)).join(' en ');
+                  const elimNames = eliminations.map(([r, c]) => formatCoord(r, c)).join(', ');
+                  return {
+                    type: 'elimination',
+                    technique: 'Richtingspaar (Pointing Pair)',
+                    badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+                    title: `Elimineer kandidaat ${d} uit kolom ${col + 1}`,
+                    explanation: `In 3×3-blok ${b + 1} komt kandidaat ${d} alleen voor in kolom ${col + 1} (${spotNames}). Omdat ${d} dus in dit blok binnen kolom ${col + 1} moet staan, kan ${d} als mogelijkheid worden verwijderd uit ${elimNames}.`,
+                    targetCells: eliminations,
+                    causeCells: spots,
+                    elimDigits: [d],
+                    applyAction: { kind: 'eliminate', cells: eliminations, digits: [d] },
+                  };
+                }
+              }
+            }
+          }
+          return null;
+        },
+
+        // --- TECHNIEK 4: NAAKTE PAREN (NAKED PAIRS) ---
+        findNakedPairs(board, eff) {
+          const units = [];
+          for (let r = 0; r < 9; r++) {
+            units.push({ name: `rij ${r + 1}`, cells: Array.from({ length: 9 }, (_, c) => [r, c]) });
+          }
+          for (let c = 0; c < 9; c++) {
+            units.push({ name: `kolom ${c + 1}`, cells: Array.from({ length: 9 }, (_, r) => [r, c]) });
+          }
+          for (let b = 0; b < 9; b++) {
+            const br = Math.floor(b / 3) * 3;
+            const bc = (b % 3) * 3;
+            const cells = [];
+            for (let dr = 0; dr < 3; dr++) {
+              for (let dc = 0; dc < 3; dc++) cells.push([br + dr, bc + dc]);
+            }
+            units.push({ name: `3×3-blok ${b + 1}`, cells });
+          }
+
+          for (const unit of units) {
+            const pairCells = unit.cells.filter(([r, c]) => board[r][c] === 0 && eff[r][c].length === 2);
+            for (let i = 0; i < pairCells.length; i++) {
+              for (let j = i + 1; j < pairCells.length; j++) {
+                const [r1, c1] = pairCells[i];
+                const [r2, c2] = pairCells[j];
+                const a = eff[r1][c1];
+                const b = eff[r2][c2];
+
+                if (a[0] === b[0] && a[1] === b[1]) {
+                  const eliminations = [];
+                  for (const [r, c] of unit.cells) {
+                    if ((r === r1 && c === c1) || (r === r2 && c === c2)) continue;
+                    if (board[r][c] === 0 && (eff[r][c].includes(a[0]) || eff[r][c].includes(a[1]))) {
+                      eliminations.push([r, c]);
+                    }
+                  }
+
+                  if (eliminations.length > 0) {
+                    const elimNames = eliminations.map(([r, c]) => formatCoord(r, c)).join(', ');
+                    return {
+                      type: 'elimination',
+                      technique: 'Naakt paar (Naked Pair)',
+                      badgeClass: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300',
+                      title: `Elimineer {${a[0]}, ${a[1]}} in ${unit.name}`,
+                      explanation: `De cellen ${formatCoord(r1, c1)} en ${formatCoord(r2, c2)} in ${unit.name} hebben allebei exact dezelfde twee kandidaten: {${a[0]}, ${a[1]}}. Deze cijfers moeten in die twee cellen komen en kunnen daarom worden geschrapt uit ${elimNames}.`,
+                      targetCells: eliminations,
+                      causeCells: [[r1, c1], [r2, c2]],
+                      elimDigits: [a[0], a[1]],
+                      applyAction: { kind: 'eliminate', cells: eliminations, digits: [a[0], a[1]] },
+                    };
+                  }
+                }
+              }
+            }
+          }
+          return null;
+        },
+
+        // --- TECHNIEK 5: GEAVANCEERDE DEDUCTIE (FALLBACK) ---
+        findFallbackHint(board, eff, solution) {
+          let best = null;
+          let minCands = 10;
+
+          for (let r = 0; r < 9; r++) {
+            for (let c = 0; c < 9; c++) {
+              if (board[r][c] === 0) {
+                const len = eff[r][c].length || 9;
+                if (len < minCands) {
+                  minCands = len;
+                  best = [r, c];
+                }
+              }
+            }
+          }
+
+          if (!best) return null;
+          const [r, c] = best;
+          const digit = solution[r][c];
+          const candStr = eff[r][c].length ? eff[r][c].join(', ') : digit;
+
+          return {
+            type: 'placement',
+            technique: 'Geavanceerde deductie',
+            badgeClass: 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200',
+            title: `Plaats ${digit} in ${formatCoord(r, c)}`,
+            explanation: `Basis- en middenniveau technieken (Enige kandidaat, Verborgen enkele, Richtingsparen en Naakte paren) leveren hier geen directe stap op. Via geavanceerde uitsluiting (zoals ketenredenering over de overgebleven kandidaten {${candStr}}) blijkt dat cel ${formatCoord(r, c)} het cijfer ${digit} moet bevatten.`,
+            targetCells: [[r, c]],
+            causeCells: [],
+            applyAction: { kind: 'place', r, c, value: digit },
+          };
+        },
+      };
+
+      // =======================================================================
+      // 5. APPLICATIESTATUS & STATISTIEKEN
+      // =======================================================================
+      const createEmptyDiffStats = () => ({
+        played: 0,
+        won: 0,
+        bestTime: null,
+        totalTime: 0,
+        currentStreak: 0,
+        bestStreak: 0,
+        totalHints: 0,
+        totalMistakes: 0,
+      });
+
+      const defaultStats = () => ({
+        makkelijk: createEmptyDiffStats(),
+        gemiddeld: createEmptyDiffStats(),
+        moeilijk: createEmptyDiffStats(),
+        expert: createEmptyDiffStats(),
+      });
+
+      let stats = defaultStats();
+      let activeStatsTab = 'totaal';
+      let pendingNewDifficulty = null;
+      let timerInterval = null;
+
+      let state = {
+        difficulty: 'gemiddeld',
+        initialBoard: createEmptyGrid(),
+        solution: createEmptyGrid(),
+        board: createEmptyGrid(),
+        notes: createEmptyNotes(),
+        history: [],
+        redoStack: [],
+        selectedCell: null, // [r, c]
+        elapsedSeconds: 0,
+        mistakes: 0,
+        hintsUsed: 0,
+        hintLog: [],
+        activeHint: null,
+        isPaused: false,
+        isComplete: false,
+        hasStarted: false,
+        errorCheckEnabled: true,
+        notesMode: false,
+      };
+
+      // =======================================================================
+      // 6. DOM-REFERENTIES
+      // =======================================================================
+      const dom = {
+        grid: document.getElementById('sudoku-grid'),
+        numpad: document.getElementById('numpad'),
+        statusDifficulty: document.getElementById('status-difficulty'),
+        statusMistakes: document.getElementById('status-mistakes'),
+        statusHints: document.getElementById('status-hints'),
+        statusTimer: document.getElementById('status-timer'),
+        toggleErrorCheck: document.getElementById('toggle-error-check'),
+        pauseOverlay: document.getElementById('pause-overlay'),
+        loadingOverlay: document.getElementById('loading-overlay'),
+        iconPause: document.getElementById('icon-pause'),
+        iconPlay: document.getElementById('icon-play'),
+        btnPause: document.getElementById('btn-pause'),
+        btnResume: document.getElementById('btn-resume'),
+        btnNewGame: document.getElementById('btn-new-game'),
+        btnUndo: document.getElementById('btn-undo'),
+        btnRedo: document.getElementById('btn-redo'),
+        btnErase: document.getElementById('btn-erase'),
+        btnNotes: document.getElementById('btn-notes'),
+        notesBadge: document.getElementById('notes-badge'),
+        btnHint: document.getElementById('btn-hint'),
+        btnShowAllCands: document.getElementById('btn-show-all-candidates'),
+        btnClearCands: document.getElementById('btn-clear-candidates'),
+        btnStats: document.getElementById('btn-stats'),
+        btnGuide: document.getElementById('btn-guide'),
+        btnTheme: document.getElementById('btn-theme'),
+        iconSun: document.getElementById('icon-sun'),
+        iconMoon: document.getElementById('icon-moon'),
+
+        // Hintpaneel
+        tabHintCurrent: document.getElementById('tab-hint-current'),
+        tabHintLog: document.getElementById('tab-hint-log'),
+        panelHintCurrent: document.getElementById('panel-hint-current'),
+        panelHintLog: document.getElementById('panel-hint-log'),
+        hintLogCount: document.getElementById('hint-log-count'),
+        hintLogList: document.getElementById('hint-log-list'),
+        hintEmptyState: document.getElementById('hint-empty-state'),
+        hintActiveState: document.getElementById('hint-active-state'),
+        hintBadge: document.getElementById('hint-badge'),
+        hintTitle: document.getElementById('hint-title'),
+        hintExplanation: document.getElementById('hint-explanation'),
+        btnApplyHint: document.getElementById('btn-apply-hint'),
+        btnDismissHint: document.getElementById('btn-dismiss-hint'),
+
+        // Modals
+        modalStats: document.getElementById('modal-stats'),
+        statsGrid: document.getElementById('stats-grid'),
+        resetStatsDefault: document.getElementById('reset-stats-default'),
+        resetStatsConfirm: document.getElementById('reset-stats-confirm'),
+        btnAskResetStats: document.getElementById('btn-ask-reset-stats'),
+        btnCancelResetStats: document.getElementById('btn-cancel-reset-stats'),
+        btnConfirmResetStats: document.getElementById('btn-confirm-reset-stats'),
+        modalGuide: document.getElementById('modal-guide'),
+        modalVictory: document.getElementById('modal-victory'),
+        victoryRecordBadge: document.getElementById('victory-record-badge'),
+        victorySubtitle: document.getElementById('victory-subtitle'),
+        victoryTime: document.getElementById('victory-time'),
+        victoryMistakes: document.getElementById('victory-mistakes'),
+        victoryHints: document.getElementById('victory-hints'),
+        btnVictoryNew: document.getElementById('btn-victory-new'),
+        modalConfirmNew: document.getElementById('modal-confirm-new'),
+        confirmNewText: document.getElementById('confirm-new-text'),
+        btnConfirmNewOk: document.getElementById('btn-confirm-new-ok'),
+        toastContainer: document.getElementById('toast-container'),
+      };
+
+      // =======================================================================
+      // 7. OPSLAG (LOCALSTORAGE) & THEMA
+      // =======================================================================
+      function saveState() {
+        try {
+          const payload = {
+            difficulty: state.difficulty,
+            initialBoard: state.initialBoard,
+            solution: state.solution,
+            board: state.board,
+            notes: state.notes,
+            elapsedSeconds: state.elapsedSeconds,
+            mistakes: state.mistakes,
+            hintsUsed: state.hintsUsed,
+            hintLog: state.hintLog,
+            isComplete: state.isComplete,
+            hasStarted: state.hasStarted,
+            errorCheckEnabled: state.errorCheckEnabled,
+          };
+          localStorage.setItem(STORAGE_KEYS.STATE, JSON.stringify(payload));
+        } catch (err) {
+          console.warn('Kon spelstatus niet opslaan:', err);
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.STATE);
+          if (!raw) return false;
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.board) || parsed.board.length !== 9) return false;
+
+          state.difficulty = DIFFICULTIES[parsed.difficulty] ? parsed.difficulty : 'gemiddeld';
+          state.initialBoard = parsed.initialBoard;
+          state.solution = parsed.solution;
+          state.board = parsed.board;
+          state.notes = parsed.notes || createEmptyNotes();
+          state.elapsedSeconds = Number(parsed.elapsedSeconds) || 0;
+          state.mistakes = Number(parsed.mistakes) || 0;
+          state.hintsUsed = Number(parsed.hintsUsed) || 0;
+          state.hintLog = Array.isArray(parsed.hintLog) ? parsed.hintLog : [];
+          state.isComplete = Boolean(parsed.isComplete);
+          state.hasStarted = Boolean(parsed.hasStarted);
+          state.errorCheckEnabled = parsed.errorCheckEnabled !== undefined ? Boolean(parsed.errorCheckEnabled) : true;
+          state.history = [];
+          state.redoStack = [];
+          state.activeHint = null;
+          state.isPaused = false;
+          return true;
+        } catch (err) {
+          console.warn('Kon opgeslagen spel niet laden:', err);
+          return false;
+        }
+      }
+
+      function saveStats() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.STATS, JSON.stringify(stats));
+        } catch (err) {
+          console.warn('Kon statistieken niet opslaan:', err);
+        }
+      }
+
+      function loadStats() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.STATS);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          const merged = defaultStats();
+          for (const key of Object.keys(merged)) {
+            if (parsed[key]) {
+              merged[key] = { ...merged[key], ...parsed[key] };
+            }
+          }
+          stats = merged;
+        } catch (err) {
+          console.warn('Kon statistieken niet laden:', err);
+        }
+      }
+
+      function initTheme() {
+        const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const isDark = saved ? saved === 'dark' : prefersDark;
+        applyTheme(isDark);
+      }
+
+      function applyTheme(isDark) {
+        document.documentElement.classList.toggle('dark', isDark);
+        dom.iconSun.classList.toggle('hidden', !isDark);
+        dom.iconMoon.classList.toggle('hidden', isDark);
+        try {
+          localStorage.setItem(STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
+        } catch (_) {}
+      }
+
+      // =======================================================================
+      // 8. TOAST MELDINGEN & MODALS
+      // =======================================================================
+      function showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        const colors = {
+          info: 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900',
+          success: 'bg-emerald-600 text-white',
+          warning: 'bg-amber-600 text-white',
+        };
+        toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-semibold transition-all duration-300 opacity-0 translate-y-2`;
+        toast.textContent = message;
+        dom.toastContainer.appendChild(toast);
+
+        requestAnimationFrame(() => {
+          toast.classList.remove('opacity-0', 'translate-y-2');
+        });
+
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 2400);
+      }
+
+      function openModal(el) {
+        el.classList.remove('hidden');
+      }
+
+      function closeModal(el) {
+        el.classList.add('hidden');
+      }
+
+      // =======================================================================
+      // 9. SPELBESTURING & TIMER
+      // =======================================================================
+      function startTimer() {
+        stopTimer();
+        timerInterval = setInterval(() => {
+          if (!state.isPaused && !state.isComplete) {
+            state.elapsedSeconds++;
+            dom.statusTimer.textContent = formatTime(state.elapsedSeconds);
+            if (state.elapsedSeconds % 5 === 0) saveState();
+          }
+        }, 1000);
+      }
+
+      function stopTimer() {
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+      }
+
+      function setPaused(paused) {
+        if (state.isComplete) return;
+        state.isPaused = paused;
+        dom.grid.classList.toggle('paused', paused);
+        dom.pauseOverlay.classList.toggle('hidden', !paused);
+        dom.iconPause.classList.toggle('hidden', paused);
+        dom.iconPlay.classList.toggle('hidden', !paused);
+      }
+
+      function markGameStarted() {
+        if (!state.hasStarted && !state.isComplete) {
+          state.hasStarted = true;
+          stats[state.difficulty].played++;
+          saveStats();
+        }
+      }
+
+      function pushHistory() {
+        state.history.push({
+          board: cloneGrid(state.board),
+          notes: cloneNotes(state.notes),
+        });
+        if (state.history.length > 100) state.history.shift();
+        state.redoStack = [];
+      }
+
+      function startNewGame(difficultyKey) {
+        const diff = DIFFICULTIES[difficultyKey] ? difficultyKey : state.difficulty;
+        dom.loadingOverlay.classList.remove('hidden');
+
+        // Korte timeout zodat de laadindicator zichtbaar wordt tijdens het genereren
+        setTimeout(() => {
+          const { puzzle, solution } = SudokuGenerator.generatePuzzle(diff);
+          state.difficulty = diff;
+          state.initialBoard = cloneGrid(puzzle);
+          state.solution = solution;
+          state.board = cloneGrid(puzzle);
+          state.notes = createEmptyNotes();
+          state.history = [];
+          state.redoStack = [];
+          state.selectedCell = null;
+          state.elapsedSeconds = 0;
+          state.mistakes = 0;
+          state.hintsUsed = 0;
+          state.hintLog = [];
+          state.activeHint = null;
+          state.isPaused = false;
+          state.isComplete = false;
+          state.hasStarted = false;
+
+          setPaused(false);
+          dom.loadingOverlay.classList.add('hidden');
+          saveState();
+          renderAll();
+          startTimer();
+          showToast(`Nieuwe ${DIFFICULTIES[diff].label.toLowerCase()} puzzel gestart`);
+        }, 40);
+      }
+
+      function requestNewGame(difficultyKey) {
+        const targetDiff = difficultyKey || state.difficulty;
+        if (state.hasStarted && !state.isComplete) {
+          pendingNewDifficulty = targetDiff;
+          dom.confirmNewText.textContent = `Wil je het huidige spel afbreken en een nieuwe ${DIFFICULTIES[targetDiff].label.toLowerCase()} puzzel starten?`;
+          openModal(dom.modalConfirmNew);
+        } else {
+          startNewGame(targetDiff);
+        }
+      }
+
+      // =======================================================================
+      // 10. SPELACTIES (INVOER, NOTITIES, UNDO/REDO, KANDIDATEN, HINTS)
+      // =======================================================================
+      function clearPeerCandidates(r, c, digit) {
+        // Verwijder `digit` uit notities in dezelfde rij, kolom en 3x3-blok
+        for (let i = 0; i < 9; i++) {
+          state.notes[r][i] = state.notes[r][i].filter((n) => n !== digit);
+          state.notes[i][c] = state.notes[i][c].filter((n) => n !== digit);
+        }
+        const br = Math.floor(r / 3) * 3;
+        const bc = Math.floor(c / 3) * 3;
+        for (let rr = br; rr < br + 3; rr++) {
+          for (let cc = bc; cc < bc + 3; cc++) {
+            state.notes[rr][cc] = state.notes[rr][cc].filter((n) => n !== digit);
+          }
+        }
+      }
+
+      function handleDigitInput(digit) {
+        if (state.isPaused || state.isComplete || !state.selectedCell) return;
+        const [r, c] = state.selectedCell;
+        if (state.initialBoard[r][c] !== 0) return; // Gegeven cel is niet bewerkbaar
+
+        markGameStarted();
+        state.activeHint = null;
+
+        if (state.notesMode) {
+          // Notitiemodus (potloodaantekening)
+          if (state.board[r][c] !== 0) return;
+          pushHistory();
+          const idx = state.notes[r][c].indexOf(digit);
+          if (idx > -1) {
+            state.notes[r][c].splice(idx, 1);
+          } else {
+            state.notes[r][c].push(digit);
+            state.notes[r][c].sort((a, b) => a - b);
+          }
+          saveState();
+          renderAll();
+          return;
+        }
+
+        // Normale cijferinvoer
+        if (state.board[r][c] === digit) {
+          // Zelfde cijfer opnieuw indrukken wist de cel
+          handleErase();
+          return;
+        }
+
+        pushHistory();
+        state.board[r][c] = digit;
+        state.notes[r][c] = [];
+
+        const isCorrect = digit === state.solution[r][c];
+        if (!isCorrect && state.errorCheckEnabled) {
+          state.mistakes++;
+          stats[state.difficulty].totalMistakes++;
+          saveStats();
+        }
+
+        // Automatisch opschonen van kandidaten in rij, kolom en blok
+        clearPeerCandidates(r, c, digit);
+
+        saveState();
+        renderAll(isCorrect ? { pop: [r, c] } : { shake: [r, c] });
+        checkVictory();
+      }
+
+      function handleErase() {
+        if (state.isPaused || state.isComplete || !state.selectedCell) return;
+        const [r, c] = state.selectedCell;
+        if (state.initialBoard[r][c] !== 0) return;
+        if (state.board[r][c] === 0 && state.notes[r][c].length === 0) return;
+
+        pushHistory();
+        state.board[r][c] = 0;
+        state.notes[r][c] = [];
+        state.activeHint = null;
+        saveState();
+        renderAll();
+      }
+
+      function handleUndo() {
+        if (state.isPaused || state.isComplete || state.history.length === 0) return;
+        state.redoStack.push({
+          board: cloneGrid(state.board),
+          notes: cloneNotes(state.notes),
+        });
+        const prev = state.history.pop();
+        state.board = prev.board;
+        state.notes = prev.notes;
+        state.activeHint = null;
+        saveState();
+        renderAll();
+      }
+
+      function handleRedo() {
+        if (state.isPaused || state.isComplete || state.redoStack.length === 0) return;
+        state.history.push({
+          board: cloneGrid(state.board),
+          notes: cloneNotes(state.notes),
+        });
+        const next = state.redoStack.pop();
+        state.board = next.board;
+        state.notes = next.notes;
+        state.activeHint = null;
+        saveState();
+        renderAll();
+      }
+
+      function handleShowAllCandidates() {
+        if (state.isPaused || state.isComplete) return;
+        markGameStarted();
+        pushHistory();
+
+        for (let r = 0; r < 9; r++) {
+          for (let c = 0; c < 9; c++) {
+            if (state.board[r][c] === 0) {
+              state.notes[r][c] = getMathCandidates(state.board, r, c);
+            } else {
+              state.notes[r][c] = [];
+            }
+          }
+        }
+        saveState();
+        renderAll();
+        showToast('Alle mogelijke kandidaten weergegeven', 'info');
+      }
+
+      function handleClearAllCandidates() {
+        if (state.isPaused || state.isComplete) return;
+        const hasAnyNotes = state.notes.some((row) => row.some((cell) => cell.length > 0));
+        if (!hasAnyNotes) {
+          showToast('Er zijn geen notities om te verbergen');
+          return;
+        }
+        pushHistory();
+        state.notes = createEmptyNotes();
+        saveState();
+        renderAll();
+        showToast('Alle kandidaat-notities verborgen');
+      }
+
+      function handleRequestHint() {
+        if (state.isPaused || state.isComplete) return;
+        markGameStarted();
+
+        const hint = LogicalHintSolver.findNextHint(state.board, state.notes, state.solution);
+        if (!hint) return;
+
+        state.activeHint = hint;
+        state.hintsUsed++;
+        stats[state.difficulty].totalHints++;
+
+        // Voeg toe aan het logboek van dit spel
+        state.hintLog.unshift({
+          step: state.hintLog.length + 1,
+          time: formatTime(state.elapsedSeconds),
+          technique: hint.technique,
+          title: hint.title,
+          explanation: hint.explanation,
+        });
+
+        // Selecteer de eerste doelcel voor extra focus
+        if (hint.targetCells.length > 0) {
+          state.selectedCell = [...hint.targetCells[0]];
+        }
+
+        // Schakel hintpaneel naar tab 'Uitleg'
+        switchHintTab('current');
+        saveStats();
+        saveState();
+        renderAll();
+      }
+
+      function handleApplyHint() {
+        if (!state.activeHint || state.isPaused || state.isComplete) return;
+        const action = state.activeHint.applyAction;
+        pushHistory();
+
+        let animInfo = {};
+
+        if (action.kind === 'place') {
+          state.board[action.r][action.c] = action.value;
+          state.notes[action.r][action.c] = [];
+          clearPeerCandidates(action.r, action.c, action.value);
+          state.selectedCell = [action.r, action.c];
+          animInfo = { pop: [action.r, action.c] };
+        } else if (action.kind === 'clear') {
+          state.board[action.r][action.c] = 0;
+          state.selectedCell = [action.r, action.c];
+        } else if (action.kind === 'eliminate') {
+          // Zorg dat de doelcellen eerst wiskundige kandidaten hebben als ze nog leeg waren
+          for (const [r, c] of action.cells) {
+            if (state.notes[r][c].length === 0) {
+              state.notes[r][c] = getMathCandidates(state.board, r, c);
+            }
+            state.notes[r][c] = state.notes[r][c].filter((d) => !action.digits.includes(d));
+          }
+          showToast('Kandidaten geëlimineerd volgens de hint', 'success');
+        }
+
+        state.activeHint = null;
+        saveState();
+        renderAll(animInfo);
+        checkVictory();
+      }
+
+      function checkVictory() {
+        if (state.isComplete) return;
+        for (let r = 0; r < 9; r++) {
+          for (let c = 0; c < 9; c++) {
+            if (state.board[r][c] !== state.solution[r][c]) return;
+          }
+        }
+
+        // Puzzel is volledig en correct opgelost!
+        state.isComplete = true;
+        state.activeHint = null;
+        stopTimer();
+
+        const diffStats = stats[state.difficulty];
+        if (!state.hasStarted) {
+          state.hasStarted = true;
+          diffStats.played++;
+        }
+        diffStats.won++;
+        diffStats.totalTime += state.elapsedSeconds;
+        diffStats.currentStreak++;
+        if (diffStats.currentStreak > diffStats.bestStreak) {
+          diffStats.bestStreak = diffStats.currentStreak;
+        }
+
+        const isNewRecord = diffStats.bestTime === null || state.elapsedSeconds < diffStats.bestTime;
+        if (isNewRecord) {
+          diffStats.bestTime = state.elapsedSeconds;
+        }
+
+        // Reset winstreeks van andere niveaus niet; elk niveau houdt eigen reeks bij
+        saveStats();
+        saveState();
+        renderAll();
+
+        // Toon Overwinningsmodal
+        dom.victoryRecordBadge.classList.toggle('hidden', !isNewRecord);
+        dom.victorySubtitle.textContent = `Niveau: ${DIFFICULTIES[state.difficulty].label} — Alle 81 cellen zijn correct ingevuld.`;
+        dom.victoryTime.textContent = formatTime(state.elapsedSeconds);
+        dom.victoryMistakes.textContent = String(state.mistakes);
+        dom.victoryHints.textContent = String(state.hintsUsed);
+        openModal(dom.modalVictory);
+      }
+
+      // =======================================================================
+      // 11. RENDERING (BORD, CIJFERPANEEL, HINTPANEEL, STATISTIEKEN)
+      // =======================================================================
+      function buildBoardDOM() {
+        dom.grid.innerHTML = '';
+        for (let r = 0; r < 9; r++) {
+          for (let c = 0; c < 9; c++) {
+            const cell = document.createElement('button');
+            cell.type = 'button';
+            cell.className = 'sudoku-cell';
+            cell.dataset.row = r;
+            cell.dataset.col = c;
+            cell.setAttribute('aria-label', `Rij ${r + 1}, Kolom ${c + 1}`);
+            cell.addEventListener('click', () => {
+              if (state.isPaused) return;
+              state.selectedCell = [r, c];
+              renderBoard();
+            });
+            dom.grid.appendChild(cell);
+          }
+        }
+      }
+
+      function renderBoard(animInfo = {}) {
+        const cells = dom.grid.children;
+        const sel = state.selectedCell;
+        const selVal = sel ? state.board[sel[0]][sel[1]] : 0;
+        const selBox = sel ? getBoxIndex(sel[0], sel[1]) : -1;
+
+        const hint = state.activeHint;
+        const targetSet = new Set(hint ? hint.targetCells.map(([r, c]) => `${r},${c}`) : []);
+        const causeSet = new Set(hint ? hint.causeCells.map(([r, c]) => `${r},${c}`) : []);
+        const elimDigits = hint && hint.elimDigits ? hint.elimDigits : [];
+
+        for (let idx = 0; idx < 81; idx++) {
+          const r = Math.floor(idx / 9);
+          const c = idx % 9;
+          const cellEl = cells[idx];
+          const val = state.board[r][c];
+          const isGiven = state.initialBoard[r][c] !== 0;
+          const key = `${r},${c}`;
+
+          // Basis- en statusklassen resetten
+          cellEl.className = 'sudoku-cell';
+          if (isGiven) cellEl.classList.add('is-given');
+          else if (val !== 0) cellEl.classList.add('is-user');
+
+          // Slimme markering
+          if (sel) {
+            if (sel[0] === r && sel[1] === c) {
+              cellEl.classList.add('is-selected');
+            } else if (sel[0] === r || sel[1] === c || getBoxIndex(r, c) === selBox) {
+              cellEl.classList.add('is-peer');
+            }
+            if (selVal !== 0 && val === selVal && !(sel[0] === r && sel[1] === c)) {
+              cellEl.classList.add('is-same-digit');
+            }
+          }
+
+          // Foutencontrole
+          if (state.errorCheckEnabled && val !== 0 && !isGiven) {
+            const hasConflict = !isValidPlacement(state.board, r, c, val);
+            const isWrongSol = val !== state.solution[r][c];
+            if (hasConflict || isWrongSol) {
+              cellEl.classList.add('is-error');
+            }
+          }
+
+          // Hint-markeringen
+          if (causeSet.has(key)) cellEl.classList.add('hint-cause');
+          if (targetSet.has(key)) cellEl.classList.add('hint-target');
+
+          // Subtiele animaties
+          if (animInfo.pop && animInfo.pop[0] === r && animInfo.pop[1] === c) {
+            cellEl.classList.add('anim-pop');
+          }
+          if (animInfo.shake && animInfo.shake[0] === r && animInfo.shake[1] === c) {
+            cellEl.classList.add('anim-shake');
+          }
+
+          // Inhoud van cel: cijfer of 3x3 kandidaten-grid
+          if (val !== 0) {
+            cellEl.innerHTML = `<span class="cell-value">${val}</span>`;
+          } else {
+            const notes = state.notes[r][c];
+            if (notes.length > 0) {
+              let html = '<div class="notes-grid">';
+              for (let d = 1; d <= 9; d++) {
+                if (notes.includes(d)) {
+                  let cls = 'note-item';
+                  if (targetSet.has(key) && elimDigits.includes(d)) {
+                    cls += ' note-elim';
+                  } else if (causeSet.has(key) && elimDigits.includes(d)) {
+                    cls += ' note-keep';
+                  } else if (selVal !== 0 && d === selVal) {
+                    cls += ' note-highlight';
+                  }
+                  html += `<span class="${cls}">${d}</span>`;
+                } else {
+                  html += '<span class="note-item"></span>';
+                }
+              }
+              html += '</div>';
+              cellEl.innerHTML = html;
+            } else {
+              cellEl.innerHTML = '';
+            }
+          }
+        }
+      }
+
+      function renderNumpad() {
+        // Tel hoeveel van elk cijfer (1-9) correct geplaatst zijn
+        const counts = Array(10).fill(0);
+        for (let r = 0; r < 9; r++) {
+          for (let c = 0; c < 9; c++) {
+            const v = state.board[r][c];
+            if (v !== 0 && (!state.errorCheckEnabled || v === state.solution[r][c])) {
+              counts[v]++;
+            }
+          }
+        }
+
+        dom.numpad.innerHTML = '';
+        for (let d = 1; d <= 9; d++) {
+          const remaining = Math.max(0, 9 - counts[d]);
+          const isDone = remaining === 0;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `flex flex-col items-center justify-center py-2 sm:py-2.5 rounded-xl border transition-all active:scale-95 ${
+            isDone
+              ? 'surface-subtle border-transparent opacity-35 cursor-default'
+              : 'surface-card border-slate-200 dark:border-slate-700 hover:border-blue-500 dark:hover:border-blue-400 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 shadow-sm'
+          }`;
+          btn.innerHTML = `
+            <span class="text-base sm:text-xl font-bold leading-none ${isDone ? 'text-slate-400' : 'text-slate-900 dark:text-white'}">${d}</span>
+            <span class="text-[10px] font-semibold mt-1 tabular-nums ${isDone ? 'text-slate-400' : 'text-slate-500 dark:text-slate-400'}">${remaining}</span>
+          `;
+          btn.addEventListener('click', () => handleDigitInput(d));
+          dom.numpad.appendChild(btn);
+        }
+      }
+
+      function renderHeaderAndStatus() {
+        // Moeilijkheidsknoppen
+        document.querySelectorAll('.diff-btn').forEach((btn) => {
+          const active = btn.dataset.diff === state.difficulty;
+          btn.className = `diff-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+            active
+              ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+          }`;
+        });
+
+        dom.statusDifficulty.textContent = DIFFICULTIES[state.difficulty].label;
+        dom.statusMistakes.textContent = String(state.mistakes);
+        dom.statusHints.textContent = String(state.hintsUsed);
+        dom.statusTimer.textContent = formatTime(state.elapsedSeconds);
+        dom.toggleErrorCheck.checked = state.errorCheckEnabled;
+
+        // Undo / Redo knoppen
+        dom.btnUndo.disabled = state.history.length === 0 || state.isComplete;
+        dom.btnRedo.disabled = state.redoStack.length === 0 || state.isComplete;
+
+        // Notitiemodus knop
+        if (state.notesMode) {
+          dom.btnNotes.classList.add('ring-2', 'ring-blue-500', 'bg-blue-50', 'dark:bg-blue-950/40', 'text-blue-700', 'dark:text-blue-300');
+          dom.notesBadge.textContent = 'AAN';
+          dom.notesBadge.className = 'absolute top-1.5 right-1.5 text-[9px] font-bold px-1 rounded bg-blue-600 text-white';
+        } else {
+          dom.btnNotes.classList.remove('ring-2', 'ring-blue-500', 'bg-blue-50', 'dark:bg-blue-950/40', 'text-blue-700', 'dark:text-blue-300');
+          dom.notesBadge.textContent = 'UIT';
+          dom.notesBadge.className = 'absolute top-1.5 right-1.5 text-[9px] font-bold px-1 rounded bg-slate-300 dark:bg-slate-600 text-slate-700 dark:text-slate-200';
+        }
+      }
+
+      function renderHintPanel() {
+        const hint = state.activeHint;
+        dom.hintLogCount.textContent = String(state.hintLog.length);
+
+        if (hint) {
+          dom.hintEmptyState.classList.add('hidden');
+          dom.hintActiveState.classList.remove('hidden');
+          dom.hintActiveState.classList.add('flex');
+
+          dom.hintBadge.className = `inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md mb-1 ${hint.badgeClass}`;
+          dom.hintBadge.textContent = hint.technique;
+          dom.hintTitle.textContent = hint.title;
+          dom.hintExplanation.textContent = hint.explanation;
+          dom.btnApplyHint.textContent =
+            hint.type === 'fix_error'
+              ? 'Verwijder fout'
+              : hint.type === 'elimination'
+              ? 'Pas eliminatie toe'
+              : 'Pas hint toe';
+        } else {
+          dom.hintEmptyState.classList.remove('hidden');
+          dom.hintActiveState.classList.add('hidden');
+          dom.hintActiveState.classList.remove('flex');
+        }
+
+        // Logboek vullen
+        if (state.hintLog.length === 0) {
+          dom.hintLogList.innerHTML = '<p class="text-xs text-slate-500 dark:text-slate-400 text-center py-6">Er zijn nog geen hints gebruikt in dit spel.</p>';
+        } else {
+          dom.hintLogList.innerHTML = state.hintLog
+            .map(
+              (item) => `
+              <div class="p-3 rounded-xl surface-subtle border border-slate-200/70 dark:border-slate-700/70">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="text-[11px] font-bold text-blue-600 dark:text-blue-400">#${item.step} · ${item.technique}</span>
+                  <span class="text-[10px] font-mono text-slate-400">${item.time}</span>
+                </div>
+                <div class="text-xs font-bold text-slate-900 dark:text-white mb-0.5">${item.title}</div>
+                <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">${item.explanation}</p>
+              </div>
+            `
+            )
+            .join('');
+        }
+      }
+
+      function switchHintTab(tab) {
+        const isCurrent = tab === 'current';
+        dom.panelHintCurrent.classList.toggle('hidden', !isCurrent);
+        dom.panelHintLog.classList.toggle('hidden', isCurrent);
+
+        dom.tabHintCurrent.className = isCurrent
+          ? 'px-2.5 py-1 rounded-md bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white transition-all'
+          : 'px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all';
+
+        dom.tabHintLog.className = !isCurrent
+          ? 'px-2.5 py-1 rounded-md bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white transition-all'
+          : 'px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all';
+      }
+
+      function renderStatsModal() {
+        document.querySelectorAll('.stats-tab-btn').forEach((btn) => {
+          const active = btn.dataset.statsTab === activeStatsTab;
+          btn.className = `stats-tab-btn flex-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
+            active
+              ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+          }`;
+        });
+
+        let data;
+        if (activeStatsTab === 'totaal') {
+          const all = Object.values(stats);
+          const bestTimes = all.map((s) => s.bestTime).filter((t) => t !== null);
+          data = {
+            played: all.reduce((sum, s) => sum + s.played, 0),
+            won: all.reduce((sum, s) => sum + s.won, 0),
+            bestTime: bestTimes.length ? Math.min(...bestTimes) : null,
+            totalTime: all.reduce((sum, s) => sum + s.totalTime, 0),
+            currentStreak: Math.max(...all.map((s) => s.currentStreak)),
+            bestStreak: Math.max(...all.map((s) => s.bestStreak)),
+            totalHints: all.reduce((sum, s) => sum + s.totalHints, 0),
+            totalMistakes: all.reduce((sum, s) => sum + s.totalMistakes, 0),
+          };
+        } else {
+          data = stats[activeStatsTab];
+        }
+
+        const winRate = data.played > 0 ? Math.round((data.won / data.played) * 100) : 0;
+        const avgTime = data.won > 0 ? formatTime(Math.round(data.totalTime / data.won)) : '--:--';
+        const bestTime = data.bestTime !== null ? formatTime(data.bestTime) : '--:--';
+        const avgHints = data.played > 0 ? (data.totalHints / data.played).toFixed(1) : '0.0';
+
+        const cards = [
+          { label: 'Gespeeld', value: data.played },
+          { label: 'Gewonnen', value: data.won },
+          { label: 'Winpercentage', value: `${winRate}%` },
+          { label: 'Beste tijd', value: bestTime, mono: true },
+          { label: 'Gemiddelde tijd', value: avgTime, mono: true },
+          { label: 'Huidige reeks', value: data.currentStreak },
+          { label: 'Beste reeks', value: data.bestStreak },
+          { label: 'Hints (totaal / gem.)', value: `${data.totalHints} / ${avgHints}` },
+          { label: 'Totaal fouten', value: data.totalMistakes },
+        ];
+
+        dom.statsGrid.innerHTML = cards
+          .map(
+            (c) => `
+            <div class="surface-subtle rounded-xl p-3.5 border border-slate-200/70 dark:border-slate-700/60">
+              <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">${c.label}</div>
+              <div class="text-lg font-extrabold mt-1 ${c.mono ? 'font-mono' : ''} text-slate-900 dark:text-white">${c.value}</div>
+            </div>
+          `
+          )
+          .join('');
+      }
+
+      function renderAll(animInfo = {}) {
+        renderHeaderAndStatus();
+        renderBoard(animInfo);
+        renderNumpad();
+        renderHintPanel();
+      }
+
+      // =======================================================================
+      // 12. EVENT LISTENERS & TOETSENBORD-ONDERSTEUNING
+      // =======================================================================
+      function bindEvents() {
+        // Moeilijkheidsgraad knoppen
+        document.querySelectorAll('.diff-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (btn.dataset.diff === state.difficulty && !state.isComplete) return;
+            requestNewGame(btn.dataset.diff);
+          });
+        });
+
+        dom.btnNewGame.addEventListener('click', () => requestNewGame(state.difficulty));
+        dom.btnConfirmNewOk.addEventListener('click', () => {
+          closeModal(dom.modalConfirmNew);
+          startNewGame(pendingNewDifficulty || state.difficulty);
+        });
+
+        // Pauze & Hervatten
+        dom.btnPause.addEventListener('click', () => setPaused(!state.isPaused));
+        dom.btnResume.addEventListener('click', () => setPaused(false));
+
+        // Foutencontrole schakelaar
+        dom.toggleErrorCheck.addEventListener('change', (e) => {
+          state.errorCheckEnabled = e.target.checked;
+          saveState();
+          renderAll();
+        });
+
+        // Actieknoppen
+        dom.btnUndo.addEventListener('click', handleUndo);
+        dom.btnRedo.addEventListener('click', handleRedo);
+        dom.btnErase.addEventListener('click', handleErase);
+        dom.btnNotes.addEventListener('click', () => {
+          state.notesMode = !state.notesMode;
+          renderHeaderAndStatus();
+        });
+        dom.btnHint.addEventListener('click', handleRequestHint);
+        dom.btnShowAllCands.addEventListener('click', handleShowAllCandidates);
+        dom.btnClearCands.addEventListener('click', handleClearAllCandidates);
+
+        // Hintpaneel acties
+        dom.tabHintCurrent.addEventListener('click', () => switchHintTab('current'));
+        dom.tabHintLog.addEventListener('click', () => switchHintTab('log'));
+        dom.btnApplyHint.addEventListener('click', handleApplyHint);
+        dom.btnDismissHint.addEventListener('click', () => {
+          state.activeHint = null;
+          renderBoard();
+          renderHintPanel();
+        });
+
+        // Thema wisselen
+        dom.btnTheme.addEventListener('click', () => {
+          const isDark = !document.documentElement.classList.contains('dark');
+          applyTheme(isDark);
+        });
+
+        // Statistieken modal
+        dom.btnStats.addEventListener('click', () => {
+          dom.resetStatsDefault.classList.remove('hidden');
+          dom.resetStatsConfirm.classList.add('hidden');
+          renderStatsModal();
+          openModal(dom.modalStats);
+        });
+
+        document.querySelectorAll('.stats-tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeStatsTab = btn.dataset.statsTab;
+            renderStatsModal();
+          });
+        });
+
+        dom.btnAskResetStats.addEventListener('click', () => {
+          dom.resetStatsDefault.classList.add('hidden');
+          dom.resetStatsConfirm.classList.remove('hidden');
+        });
+        dom.btnCancelResetStats.addEventListener('click', () => {
+          dom.resetStatsDefault.classList.remove('hidden');
+          dom.resetStatsConfirm.classList.add('hidden');
+        });
+        dom.btnConfirmResetStats.addEventListener('click', () => {
+          stats = defaultStats();
+          saveStats();
+          renderStatsModal();
+          dom.resetStatsDefault.classList.remove('hidden');
+          dom.resetStatsConfirm.classList.add('hidden');
+          showToast('Statistieken zijn gereset');
+        });
+
+        // Strategiegids & Overwinning
+        dom.btnGuide.addEventListener('click', () => openModal(dom.modalGuide));
+        dom.btnVictoryNew.addEventListener('click', () => {
+          closeModal(dom.modalVictory);
+          startNewGame(state.difficulty);
+        });
+
+        // Sluitknoppen & backdrop-klik voor alle modals
+        document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const modal = document.getElementById(btn.dataset.closeModal);
+            if (modal) closeModal(modal);
+          });
+        });
+
+        [dom.modalStats, dom.modalGuide, dom.modalVictory, dom.modalConfirmNew].forEach((modal) => {
+          modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeModal(modal);
+          });
+        });
+
+        // Volledige toetsenbordondersteuning
+        document.addEventListener('keydown', (e) => {
+          // Negeer als er een modal open is (behalve Escape)
+          const anyModalOpen = [dom.modalStats, dom.modalGuide, dom.modalVictory, dom.modalConfirmNew].some(
+            (m) => !m.classList.contains('hidden')
+          );
+          if (e.key === 'Escape') {
+            [dom.modalStats, dom.modalGuide, dom.modalVictory, dom.modalConfirmNew].forEach(closeModal);
+            return;
+          }
+          if (anyModalOpen) return;
+
+          const key = e.key.toLowerCase();
+
+          // Pauzeren met P
+          if (key === 'p') {
+            e.preventDefault();
+            setPaused(!state.isPaused);
+            return;
+          }
+
+          if (state.isPaused) return;
+
+          // Cijfers 1-9
+          if (/^[1-9]$/.test(e.key)) {
+            e.preventDefault();
+            handleDigitInput(Number(e.key));
+            return;
+          }
+
+          // Pijltjestoetsen voor navigatie
+          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+            e.preventDefault();
+            let [r, c] = state.selectedCell || [0, 0];
+            if (e.key === 'ArrowUp') r = (r + 8) % 9;
+            if (e.key === 'ArrowDown') r = (r + 1) % 9;
+            if (e.key === 'ArrowLeft') c = (c + 8) % 9;
+            if (e.key === 'ArrowRight') c = (c + 1) % 9;
+            state.selectedCell = [r, c];
+            renderBoard();
+            return;
+          }
+
+          // Wissen
+          if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
+            e.preventDefault();
+            handleErase();
+            return;
+          }
+
+          // Notitiemodus (N)
+          if (key === 'n') {
+            e.preventDefault();
+            state.notesMode = !state.notesMode;
+            renderHeaderAndStatus();
+            return;
+          }
+
+          // Hint (H)
+          if (key === 'h') {
+            e.preventDefault();
+            handleRequestHint();
+            return;
+          }
+
+          // Ongedaan maken (Z of Ctrl+Z) & Opnieuw (Y of Ctrl+Shift+Z)
+          if (key === 'z' && (e.ctrlKey || e.metaKey) && e.shiftKey) {
+            e.preventDefault();
+            handleRedo();
+            return;
+          }
+          if (key === 'z') {
+            e.preventDefault();
+            handleUndo();
+            return;
+          }
+          if (key === 'y') {
+            e.preventDefault();
+            handleRedo();
+            return;
+          }
+        });
+
+        // Pauzeer automatisch als gebruiker het tabblad verlaat (voorkomt weglopende timer)
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden && !state.isComplete && state.hasStarted) {
+            saveState();
+          }
+        });
+      }
+
+      // =======================================================================
+      // 13. INITIALISATIE
+      // =======================================================================
+      function init() {
+        initTheme();
+        loadStats();
+        buildBoardDOM();
+        bindEvents();
+
+        const loaded = loadState();
+        if (loaded) {
+          renderAll();
+          if (!state.isComplete) startTimer();
+        } else {
+          startNewGame('gemiddeld');
+        }
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>

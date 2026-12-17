@@ -1,0 +1,58 @@
+{
+  "id": "/",
+  "name": "AppCollectie — SimpelStudio, Sudoku Pro & Kijkkompas",
+  "short_name": "AppCollectie",
+  "description": "Drie persoonlijke apps in één: SimpelStudio muziekmaker, Sudoku Pro logische puzzels en Kijkkompas film- & seriecurator.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "lang": "nl",
+  "categories": ["music", "games", "entertainment", "utilities"],
+  "shortcuts": [
+    {
+      "name": "SimpelStudio",
+      "short_name": "Studio",
+      "description": "Open de browser-muziekstudio",
+      "url": "/#simpelstudio",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Sudoku Pro",
+      "short_name": "Sudoku",
+      "description": "Open Sudoku Pro met logisch hintsysteem",
+      "url": "/#sudoku",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Kijkkompas",
+      "short_name": "Kompas",
+      "description": "Open je persoonlijke film- & seriecurator",
+      "url": "/#kijkkompas",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

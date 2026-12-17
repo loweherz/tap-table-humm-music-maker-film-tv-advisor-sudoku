@@ -1,0 +1,1909 @@
+<!DOCTYPE html>
+<html lang="nl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kijkkompas — Persoonlijke Film- &amp; Seriecurator</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Editorial Fonts: Inter (UI) & Newsreader (Titels) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0e0f12',
+            surface: '#16181d',
+            surfaceHover: '#1d2027',
+            borderSubtle: '#262932',
+            gold: '#d4a853',
+            goldMuted: 'rgba(212, 168, 83, 0.14)',
+            silver: '#9ca3af',
+            ink: '#f3f4f6'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            serif: ['Newsreader', 'Georgia', 'serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      background-color: #0e0f12;
+      color: #f3f4f6;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+    }
+    .font-editorial {
+      font-family: 'Newsreader', Georgia, serif;
+    }
+    /* Subtiele scrollbar voor horizontale filterbalken op mobiel */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes pulseLine {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 1; }
+    }
+    .animate-pulse-line {
+      animation: pulseLine 1.6s ease-in-out infinite;
+    }
+    @keyframes swapFlash {
+      0% { opacity: 0.25; transform: translateY(6px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .animate-swap {
+      animation: swapFlash 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-obsidian text-ink selection:bg-gold/30 selection:text-ink">
+
+  <!-- Toast-meldingen (geen alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Header & Navigatie (scrollt mee weg zodat de filterbalk alle ruimte heeft) -->
+  <header class="bg-obsidian border-b border-borderSubtle">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-3.5 gap-3">
+        <!-- Merknaam -->
+        <div class="flex items-baseline gap-3">
+          <h1 class="font-editorial text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
+            Kijkkompas<span class="text-gold">.</span>
+          </h1>
+          <span class="text-xs uppercase tracking-widest text-silver hidden sm:inline">
+            2-wekelijkse redactieselectie
+          </span>
+        </div>
+
+        <!-- Hoofdnavigatie Tabs -->
+        <nav class="flex items-center gap-1 bg-surface p-1 rounded-xl border border-borderSubtle overflow-x-auto no-scrollbar" aria-label="Hoofdnavigatie">
+          <button id="tab-selectie" onclick="switchTab('selectie')" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap cursor-pointer">
+            Selectie (8)
+          </button>
+          <button id="tab-kijklijst" onclick="switchTab('kijklijst')" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap cursor-pointer">
+            Nu Volgen &amp; Kijklijst
+          </button>
+          <button id="tab-profiel" onclick="switchTab('profiel')" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap cursor-pointer">
+            Smaakprofiel &amp; Gezien
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hoofdinhoud (GEEN overflow-hidden zodat position: sticky altijd blijft werken) -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 pb-10">
+
+    <!-- ========================================================= -->
+    <!-- VIEW 1: SELECTIE (8)                                      -->
+    <!-- ========================================================= -->
+    <section id="view-selectie" class="space-y-6">
+      <!-- Sticky Filter- & Bedieningsbalk -->
+      <div class="sticky top-0 z-50 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-obsidian/92 backdrop-blur-md border-b border-borderSubtle shadow-lg shadow-black/40 space-y-2.5">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+          <!-- Medium Toggle (Films / TV-Series) & Periode Toggle -->
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Medium -->
+            <div class="inline-flex bg-surface p-1 rounded-xl border border-borderSubtle">
+              <button id="btn-medium-series" onclick="setMedium('series')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer">
+                TV-Series
+              </button>
+              <button id="btn-medium-films" onclick="setMedium('films')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer">
+                Films
+              </button>
+            </div>
+
+            <!-- Periode -->
+            <div class="inline-flex bg-surface p-1 rounded-xl border border-borderSubtle">
+              <button id="btn-period-mix" onclick="setPeriod('mix')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer">
+                Mix (Tijdloos + Nieuw)
+              </button>
+              <button id="btn-period-recent" onclick="setPeriod('recent')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer">
+                Recent (2024–2026)
+              </button>
+            </div>
+          </div>
+
+          <!-- Primaire CTA -->
+          <div class="flex items-center justify-between lg:justify-end gap-3">
+            <span id="last-refresh-label" class="text-[11px] text-silver hidden sm:inline"></span>
+            <button id="btn-generate" onclick="generateSelection()" class="inline-flex items-center justify-center gap-2 bg-gold hover:bg-[#e0b766] text-obsidian font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-xl transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto">
+              <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+              </svg>
+              <span id="btn-generate-label">Genereer nieuwe 2-wekelijkse selectie</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Genre Filter Pills -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="genre-pills-container">
+          <!-- Dynamisch gerenderd -->
+        </div>
+      </div>
+
+      <!-- Statusindicator van huidige selectie + directe genre-CTA -->
+      <div id="selection-status-bar" class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-surface/70 border border-borderSubtle rounded-xl px-4 py-2.5">
+        <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+          <span class="w-2 h-2 rounded-full bg-gold flex-shrink-0"></span>
+          <span id="selection-status-text" class="text-ink font-medium"></span>
+        </div>
+        <div id="selection-status-action" class="flex items-center gap-2">
+          <!-- Dynamische knop bij actief genre-filter -->
+        </div>
+      </div>
+
+      <!-- Foutmelding banner (indien API faalt) -->
+      <div id="api-error-banner" class="hidden bg-red-950/50 border border-red-800/70 text-red-200 rounded-xl p-4 text-sm flex items-start justify-between gap-4">
+        <div>
+          <p class="font-medium text-red-100">Fout bij het ophalen van een nieuwe selectie</p>
+          <p id="api-error-text" class="text-xs text-red-300 mt-1"></p>
+        </div>
+        <button onclick="hideErrorBanner()" class="text-red-300 hover:text-white text-xs px-2 py-1 rounded-lg border border-red-800 cursor-pointer">Sluiten</button>
+      </div>
+
+      <!-- Laadstatus -->
+      <div id="loading-panel" class="hidden bg-surface border border-borderSubtle rounded-2xl p-8 text-center space-y-3">
+        <div class="inline-flex items-center gap-2 text-gold text-sm font-medium">
+          <span class="w-2 h-2 rounded-full bg-gold animate-pulse-line"></span>
+          <span id="loading-status-text">Curator selecteert 8 titels op basis van jouw smaakprofiel...</span>
+        </div>
+        <p class="text-xs text-silver max-w-md mx-auto">
+          Alle bekeken, overgeslagen en opgeslagen titels worden uitgesloten. Verdeling: 2 Europees, 2 Aziatisch, 2 Amerikaans, 2 Wildcard.
+        </p>
+      </div>
+
+      <!-- 4 Regio-secties (elk 2 kaarten) -->
+      <div id="selection-grid" class="space-y-8">
+        <!-- Dynamisch gerenderd -->
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 2: NU VOLGEN & KIJKLIJST                             -->
+    <!-- ========================================================= -->
+    <section id="view-kijklijst" class="hidden space-y-8 pt-6">
+      <!-- Momenteel aan het volgen (1 actief slot) -->
+      <div class="bg-surface border border-gold/40 rounded-2xl p-5 sm:p-6">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-gold"></span>
+            <h2 class="text-xs uppercase tracking-widest font-semibold text-gold">Momenteel aan het volgen</h2>
+          </div>
+          <span class="text-xs text-silver">Focus: 1 serie tegelijk</span>
+        </div>
+        <div id="currently-following-container">
+          <!-- Dynamisch gerenderd -->
+        </div>
+      </div>
+
+      <!-- Compacte Kijklijst -->
+      <div class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="font-editorial text-2xl font-medium text-ink">Kijklijst</h2>
+            <p class="text-xs text-silver mt-0.5">Korte wachtrij met titels die je concreet wilt bekijken.</p>
+          </div>
+          <!-- Snel toevoegen aan kijklijst -->
+          <form onsubmit="addManualWatchlist(event)" class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+            <input id="wl-input-title" type="text" required placeholder="Titel toevoegen..." class="bg-surface border border-borderSubtle rounded-xl px-3 py-2 text-sm text-ink placeholder-silver/60 focus:outline-none focus:border-gold w-44 sm:w-52" />
+            <select id="wl-input-type" class="bg-surface border border-borderSubtle rounded-xl px-2.5 py-2 text-sm text-ink focus:outline-none focus:border-gold">
+              <option value="TV-Serie">Serie</option>
+              <option value="Film">Film</option>
+              <option value="Documentaire">Docu</option>
+            </select>
+            <input id="wl-input-year" type="text" placeholder="Jaar" class="bg-surface border border-borderSubtle rounded-xl px-2.5 py-2 text-sm text-ink placeholder-silver/60 focus:outline-none focus:border-gold w-20" />
+            <button type="submit" class="bg-surfaceHover hover:bg-borderSubtle border border-borderSubtle text-ink text-sm font-medium px-3.5 py-2 rounded-xl transition cursor-pointer">
+              + Zet op lijst
+            </button>
+          </form>
+        </div>
+
+        <div id="watchlist-container" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <!-- Dynamisch gerenderd -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 3: SMAAKPROFIEL & GEZIEN                             -->
+    <!-- ========================================================= -->
+    <section id="view-profiel" class="hidden space-y-6 pt-6">
+      <!-- Smaak-DNA Samenvatting -->
+      <div class="bg-surface border border-borderSubtle rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+        <div class="space-y-2 max-w-3xl">
+          <div class="text-xs uppercase tracking-widest text-gold font-semibold">Smaak-DNA</div>
+          <p class="font-editorial text-lg sm:text-xl text-ink leading-relaxed">
+            Hoge informatiedichtheid, strakke 1-seizoensbogen of miniseries, institutionele ontmaskering en messcherpe satire; lage tolerantie voor gerekte seizoenen, uitleggerigheid of sentiment.
+          </p>
+          <p class="text-xs text-silver">
+            Elke beoordeling hieronder wordt direct meegestuurd bij het genereren van nieuwe 2-wekelijkse selecties.
+          </p>
+        </div>
+
+        <!-- Reset knop met inline bevestiging -->
+        <div class="flex-shrink-0">
+          <div id="reset-default-wrapper">
+            <button onclick="showResetConfirm()" class="text-xs text-silver hover:text-ink border border-borderSubtle hover:border-silver/50 px-3 py-2 rounded-xl transition cursor-pointer">
+              Herstel standaardprofiel
+            </button>
+          </div>
+          <div id="reset-confirm-wrapper" class="hidden flex items-center gap-2 bg-obsidian border border-red-800/70 rounded-xl p-2">
+            <span class="text-xs text-red-200 px-1">Zeker weten?</span>
+            <button onclick="confirmResetAll()" class="text-xs bg-red-800 hover:bg-red-700 text-white px-2.5 py-1 rounded-lg cursor-pointer">Ja, herstel</button>
+            <button onclick="cancelResetConfirm()" class="text-xs text-silver hover:text-ink px-2 py-1 rounded-lg cursor-pointer">Annuleer</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nieuwe beoordeling toevoegen -->
+      <form onsubmit="addRatingFromForm(event)" class="bg-surface border border-borderSubtle rounded-2xl p-5 space-y-4">
+        <h3 class="text-sm font-semibold text-ink">Beoordeling toevoegen aan smaakprofiel</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+          <input id="rate-title" type="text" required placeholder="Titel van film of serie" class="lg:col-span-4 bg-obsidian border border-borderSubtle rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder-silver/60 focus:outline-none focus:border-gold" />
+          <select id="rate-type" class="lg:col-span-2 bg-obsidian border border-borderSubtle rounded-xl px-3 py-2.5 text-sm text-ink focus:outline-none focus:border-gold">
+            <option value="TV-Serie">TV-Serie</option>
+            <option value="Film">Film</option>
+            <option value="Documentaire">Documentaire</option>
+          </select>
+          <select id="rate-score" class="lg:col-span-2 bg-obsidian border border-borderSubtle rounded-xl px-3 py-2.5 text-sm text-ink focus:outline-none focus:border-gold">
+            <option value="Briljant">Briljant</option>
+            <option value="Goed">Goed</option>
+            <option value="Vermaak">Vermaak</option>
+            <option value="Mwoah">Mwoah</option>
+            <option value="Niks">Niks</option>
+          </select>
+          <input id="rate-note" type="text" placeholder="Korte notitie (optioneel, bijv. 'alleen S1 sterk')" class="lg:col-span-3 bg-obsidian border border-borderSubtle rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder-silver/60 focus:outline-none focus:border-gold" />
+          <button type="submit" class="lg:col-span-1 bg-gold hover:bg-[#e0b766] text-obsidian font-semibold text-sm px-4 py-2.5 rounded-xl transition cursor-pointer">
+            Opslaan
+          </button>
+        </div>
+      </form>
+
+      <!-- Filter & Zoekbalk voor Gezien-lijst -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1" id="rating-filter-pills">
+          <!-- Dynamisch gerenderd -->
+        </div>
+        <input id="rating-search" type="text" oninput="renderProfileView()" placeholder="Zoek in beoordelingen..." class="bg-surface border border-borderSubtle rounded-xl px-3.5 py-2 text-sm text-ink placeholder-silver/60 focus:outline-none focus:border-gold w-full sm:w-64" />
+      </div>
+
+      <!-- Lijst met beoordeelde titels -->
+      <div id="ratings-list" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <!-- Dynamisch gerenderd -->
+      </div>
+
+      <!-- Overgeslagen titels (uitgesloten van toekomstige aanbevelingen) -->
+      <div class="pt-4 border-t border-borderSubtle">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs uppercase tracking-widest text-silver font-semibold">
+            Overgeslagen titels (<span id="skipped-count">0</span>)
+          </h3>
+          <span class="text-xs text-silver">Worden niet opnieuw voorgesteld</span>
+        </div>
+        <div id="skipped-list" class="flex flex-wrap gap-2">
+          <!-- Dynamisch gerenderd -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // CONFIGURATIE & STANDAARDDATA
+    // =========================================================================
+    const STORAGE_KEY = 'kijkkompas_state_v2';
+    const LEGACY_STORAGE_KEY = 'kijkkompas_state_v1';
+    const apiKey = ""; // Wordt tijdens runtime automatisch aangevuld
+
+    const GENRES = [
+      'Alle genres',
+      'Politiek & Satire',
+      'Spionage & Thriller',
+      'Drama & Macht',
+      'Docu & Waargebeurd',
+      'Animatie & Anime',
+      'Sci-Fi & Wildcard'
+    ];
+
+    const RATING_LEVELS = ['Briljant', 'Goed', 'Vermaak', 'Mwoah', 'Niks'];
+
+    const REGION_META = [
+      { key: 'Europees', label: 'Europees', subtitle: '2 selecties uit Europa' },
+      { key: 'Aziatisch', label: 'Aziatisch', subtitle: '2 selecties uit Azië' },
+      { key: 'Amerikaans', label: 'Amerikaans', subtitle: '2 selecties uit Noord-Amerika' },
+      { key: 'Wildcard', label: 'Wildcard', subtitle: '2 onverwachte keuzes (Zuid-Amerika, Midden-Oosten, animatie, docu of cult)' }
+    ];
+
+    // 1. FILMS — MIX (Tijdloze klassiekers + moderne meesterwerken)
+    const INITIAL_FILMS_MIX = [
+      {
+        id: 'fm-eu-1',
+        region: 'Europees',
+        title: 'The Lives of Others (Das Leben der Anderen)',
+        year: '2006',
+        country: 'Duitsland',
+        duration: '137 min',
+        genre: 'Spionage & Thriller',
+        imdbScore: 'IMDb 8.4',
+        criticBadge: 'Volkskrant ★★★★★',
+        rationale: 'IJzingwekkend scherp portret van het Stasi-apparaat in Oost-Berlijn. Pure institutionele controle, hoge spanning en nul overbodig melodrama.'
+      },
+      {
+        id: 'fm-eu-2',
+        region: 'Europees',
+        title: 'In the Loop',
+        year: '2009',
+        country: 'Verenigd Koninkrijk',
+        duration: '106 min',
+        genre: 'Politiek & Satire',
+        imdbScore: 'IMDb 7.4',
+        criticBadge: 'Empire ★★★★★',
+        rationale: 'De bioscoopfilm van Veep-maker Armando Iannucci over hoe spin-doctors en diplomaten per ongeluk een oorlog in rommelen. Razendsnelle verbale oorlogsvoering.'
+      },
+      {
+        id: 'fm-as-1',
+        region: 'Aziatisch',
+        title: 'Memories of Murder',
+        year: '2003',
+        country: 'Zuid-Korea',
+        duration: '131 min',
+        genre: 'Spionage & Thriller',
+        imdbScore: 'IMDb 8.1',
+        criticBadge: 'NRC ★★★★★',
+        rationale: 'Bong Joon-ho combineert een jacht op een seriemoordenaar met bijtende satire op een incompetent politieapparaat. Strak ritme en onvergetelijke ontknoping.'
+      },
+      {
+        id: 'fm-as-2',
+        region: 'Aziatisch',
+        title: 'High and Low',
+        year: '1963',
+        country: 'Japan',
+        duration: '143 min',
+        genre: 'Drama & Macht',
+        imdbScore: 'IMDb 8.4',
+        criticBadge: 'Klassieker ★★★★★',
+        rationale: 'Kurosawa’s strakke ontvoerings- en klasse-thriller: eerst een vlijmscherp moreel schaakspel in een villa, daarna een adembenemende politiejacht door Yokohama.'
+      },
+      {
+        id: 'fm-us-1',
+        region: 'Amerikaans',
+        title: 'Michael Clayton',
+        year: '2007',
+        country: 'VS',
+        duration: '119 min',
+        genre: 'Spionage & Thriller',
+        imdbScore: 'IMDb 7.3',
+        criticBadge: 'Empire ★★★★★',
+        rationale: 'De beste corporate thriller van deze eeuw: George Clooney als ‘fixer’ van een advocatenkantoor in een gifschandaal. Hoge informatiedichtheid en messcherpe dialogen.'
+      },
+      {
+        id: 'fm-us-2',
+        region: 'Amerikaans',
+        title: 'Network',
+        year: '1976',
+        country: 'VS',
+        duration: '121 min',
+        genre: 'Politiek & Satire',
+        imdbScore: 'IMDb 8.1',
+        criticBadge: 'Klassieker ★★★★★',
+        rationale: 'Genadeloze mediasatire die 50 jaar later nog angstaanjagend actueel is. Elke monoloog snijdt dwars door bedrijfsmacht en kijkcijfercynisme heen.'
+      },
+      {
+        id: 'fm-wc-1',
+        region: 'Wildcard',
+        title: 'Elite Squad (Tropa de Elite)',
+        year: '2007',
+        country: 'Brazilië',
+        duration: '115 min',
+        genre: 'Drama & Macht',
+        imdbScore: 'IMDb 8.0',
+        criticBadge: 'Gouden Beer ★★★★★',
+        rationale: 'Agressieve, razendsnelle ontleding van politiecorruptie en de drugsoorlog in Rio. Doet qua systeemkritiek en directheid denken aan het eerste seizoen van The Wire.'
+      },
+      {
+        id: 'fm-wc-2',
+        region: 'Wildcard',
+        title: 'Wild Tales (Relatos salvajes)',
+        year: '2014',
+        country: 'Argentinië',
+        duration: '122 min',
+        genre: 'Politiek & Satire',
+        imdbScore: 'IMDb 8.1',
+        criticBadge: 'Volkskrant ★★★★★',
+        rationale: 'Zes losse, razendsnel escalerende verhalen over mensen die knappen onder bureaucratie, corruptie en machtsmisbruik. Pikzwarte humor zonder één traag moment.'
+      }
+    ];
+
+    // 2. FILMS — RECENT (Uitsluitend 2024–2026 must-sees)
+    const INITIAL_FILMS_RECENT = [
+      {
+        id: 'fr-eu-1',
+        region: 'Europees',
+        title: 'Conclave',
+        year: '2024',
+        country: 'VK / VS',
+        duration: '120 min',
+        genre: 'Drama & Macht',
+        imdbScore: 'IMDb 7.4',
+        criticBadge: 'NRC ★★★★★',
+        rationale: 'Politieke thriller achter gesloten Vaticaanse deuren waar een pausverkiezing ontaardt in een meedogenloos machtsspel. Zelfde fluwelen cynisme als Succession S1.'
+      },
+      {
+        id: 'fr-eu-2',
+        region: 'Europees',
+        title: 'Kneecap',
+        year: '2024',
+        country: 'Ierland / VK',
+        duration: '105 min',
+        genre: 'Politiek & Satire',
+        imdbScore: 'IMDb 7.6',
+        criticBadge: 'Empire ★★★★★',
+        rationale: 'Explosieve, vuilbekkende satire over een Ierse hiphopgroep in Belfast die taalstrijd en politiek opblaast. Hoog tempo, scherp gemonteerd en vol zwarte humor.'
+      },
+      {
+        id: 'fr-as-1',
+        region: 'Aziatisch',
+        title: 'Twilight of the Warriors: Walled In',
+        year: '2024',
+        country: 'Hongkong',
+        duration: '126 min',
+        genre: 'Spionage & Thriller',
+        imdbScore: 'IMDb 7.0',
+        criticBadge: 'Empire ★★★★☆',
+        rationale: 'Adrenaline-gedreven misdaadactie in het legendarische Kowloon Walled City van de jaren 80. Uitmuntende choreografie, strakke wereldopbouw en nul verveling.'
+      },
+      {
+        id: 'fr-as-2',
+        region: 'Aziatisch',
+        title: 'Exhuma',
+        year: '2024',
+        country: 'Zuid-Korea',
+        duration: '134 min',
+        genre: 'Sci-Fi & Wildcard',
+        imdbScore: 'IMDb 6.9',
+        criticBadge: 'RT 93%',
+        rationale: 'Slimme Koreaanse bovennatuurlijke thriller die historische koloniale trauma’s verweeft met een strak opgebouwd onderzoek. Spanning met hersens in plaats van goedkope schrikeffecten.'
+      },
+      {
+        id: 'fr-us-1',
+        region: 'Amerikaans',
+        title: 'Civil War',
+        year: '2024',
+        country: 'VS / VK',
+        duration: '109 min',
+        genre: 'Spionage & Thriller',
+        imdbScore: 'IMDb 7.0',
+        criticBadge: 'Volkskrant ★★★★★',
+        rationale: 'Alex Garlands klinische, zenuwslopende roadmovie met oorlogsfotografen dwars door een uiteenvallend Amerika. Zonder prekerigheid, met maximale spanning en geluidsontwerp.'
+      },
+      {
+        id: 'fr-us-2',
+        region: 'Amerikaans',
+        title: 'Challengers',
+        year: '2024',
+        country: 'VS',
+        duration: '131 min',
+        genre: 'Drama & Macht',
+        imdbScore: 'IMDb 7.1',
+        criticBadge: 'NRC ★★★★★',
+        rationale: 'Geen klassieke sportfilm maar een vlijmscherpe psychologische machtsstrijd tussen drie ambitieuze rivalen, voortgestuwd door een pulserende montage en soundtrack.'
+      },
+      {
+        id: 'fr-wc-1',
+        region: 'Wildcard',
+        title: "I'm Still Here (Ainda Estou Aqui)",
+        year: '2024',
+        country: 'Brazilië',
+        duration: '137 min',
+        genre: 'Docu & Waargebeurd',
+        imdbScore: 'IMDb 8.2',
+        criticBadge: 'Volkskrant ★★★★★',
+        rationale: 'Waargebeurd politiek drama over een gezin dat in 1971 frontaal botst met de Braziliaanse militaire dictatuur. Strak geregisseerd, ingetogen woede en grote zeggingskracht.'
+      },
+      {
+        id: 'fr-wc-2',
+        region: 'Wildcard',
+        title: 'Black Bag',
+        year: '2025',
+        country: 'VS / VK',
+        duration: '93 min',
+        genre: 'Spionage & Thriller',
+        imdbScore: 'IMDb 7.0',
+        criticBadge: 'Empire ★★★★★',
+        rationale: 'Steven Soderberghs vederlichte maar dodelijk scherpe 93-minuten spionagethriller over een getrouwd stel inlichtingenofficieren. Puur kat-en-muisspel zonder één minuut vet.'
+      }
+    ];
+
+    // 3. TV-SERIES — MIX (Moderne klassiekers + sterke hits)
+    const INITIAL_SERIES_MIX = [
+      {
+        id: 'sm-eu-1',
+        region: 'Europees',
+        title: 'The Thick of It',
+        year: '2005–2012',
+        country: 'Verenigd Koninkrijk',
+        duration: '4 seizoenen · 29 min/afl.',
+        genre: 'Politiek & Satire',
+        imdbScore: 'IMDb 8.7',
+        criticBadge: 'The Guardian ★★★★★',
+        rationale: 'De rauwere Britse voorloper van Veep door dezelfde maker (Armando Iannucci). Schelden en politieke paniek verheven tot hogere kunst in compacte afleveringen.'
+      },
+      {
+        id: 'sm-eu-2',
+        region: 'Europees',
+        title: 'Bodem',
+        year: '2024',
+        country: 'Nederland',
+        duration: '1 seizoen · 6 afl.',
+        genre: 'Politiek & Satire',
+        imdbScore: 'IMDb 8.4',
+        criticBadge: 'Volkskrant ★★★★★',
+        rationale: 'Zeldzaam scherpe Nederlandse tragikomedie van Eva Crutzen over rouw en zelfdestructie, met een tempo en zwarte humor die direct naast Fleabag staan.'
+      },
+      {
+        id: 'sm-as-1',
+        region: 'Aziatisch',
+        title: 'Cowboy Bebop',
+        year: '1998',
+        country: 'Japan',
+        duration: '1 seizoen · 26 afl.',
+        genre: 'Animatie & Anime',
+        imdbScore: 'IMDb 8.9',
+        criticBadge: 'Klassieker ★★★★★',
+        rationale: 'Stijlvolle neo-noir ruimtewestern met jazz-soundtrack en compacte, op zichzelf staande afleveringen. Hoog visueel vakmanschap zonder uitgerekte anime-uitleg.'
+      },
+      {
+        id: 'sm-as-2',
+        region: 'Aziatisch',
+        title: 'Pachinko',
+        year: '2022–2024',
+        country: 'Zuid-Korea / VS',
+        duration: '2 seizoenen · 16 afl.',
+        genre: 'Drama & Macht',
+        imdbScore: 'IMDb 8.3',
+        criticBadge: 'Metacritic 88',
+        rationale: 'Haarscherp gemonteerd generatie-epos over Koreaanse immigranten in Japan, waarin economie, koloniale macht en familiebeslissingen strak in elkaar grijpen.'
+      },
+      {
+        id: 'sm-us-1',
+        region: 'Amerikaans',
+        title: 'The West Wing',
+        year: '1999–2006',
+        country: 'VS',
+        duration: '7 seizoenen · 42 min/afl.',
+        genre: 'Politiek & Satire',
+        imdbScore: 'IMDb 8.9',
+        criticBadge: 'Klassieker ★★★★★',
+        rationale: 'De grootvader van de ratelende politieke dialoog door Aaron Sorkin. Vooral de eerste vier seizoenen zijn onovertroffen in tempo en informatiedichtheid.'
+      },
+      {
+        id: 'sm-us-2',
+        region: 'Amerikaans',
+        title: 'Mad Men',
+        year: '2007–2015',
+        country: 'VS',
+        duration: '7 seizoenen · 47 min/afl.',
+        genre: 'Drama & Macht',
+        imdbScore: 'IMDb 8.7',
+        criticBadge: 'NRC ★★★★★',
+        rationale: 'Uitmuntend geschreven karakter- en tijdstudie over reclame, macht en zelfbedrog in de jaren 60. Uit dezelfde top-tier schrijversschool als The Sopranos.'
+      },
+      {
+        id: 'sm-wc-1',
+        region: 'Wildcard',
+        title: 'Industry',
+        year: '2020–',
+        country: 'VK / VS',
+        duration: '3 seizoenen · 8 afl./seizoen',
+        genre: 'Drama & Macht',
+        imdbScore: 'IMDb 7.5',
+        criticBadge: 'Empire ★★★★★',
+        rationale: 'Adrenaline-gedreven kantooroorlog op een Londense investeringsbank. Vooral seizoen 3 bereikt het genadeloze, vlijmscherpe niveau van vroege Succession.'
+      },
+      {
+        id: 'sm-wc-2',
+        region: 'Wildcard',
+        title: 'Fargo',
+        year: '2014–',
+        country: 'VS',
+        duration: '5 losse seizoenen · 10 afl.',
+        genre: 'Spionage & Thriller',
+        imdbScore: 'IMDb 8.9',
+        criticBadge: 'Volkskrant ★★★★★',
+        rationale: 'Anthologieserie waarbij elk seizoen een afgerond verhaal is (start bij S1 of S2). Pikzwarte misdaadkomedie met briljante dialogen en nul risico op uitrekken.'
+      }
+    ];
+
+    // 4. TV-SERIES — RECENT (Uitsluitend 2024–2026 top-series)
+    const INITIAL_SERIES_RECENT = [
+      {
+        id: 'sr-eu-1',
+        region: 'Europees',
+        title: 'Slow Horses',
+        year: '2024–2025 (S4–S5)',
+        country: 'Verenigd Koninkrijk',
+        duration: '6 afl./seizoen',
+        genre: 'Spionage & Thriller',
+        imdbScore: 'IMDb 8.3',
+        criticBadge: 'Empire ★★★★★',
+        rationale: 'Cynische, razendsnelle MI5-spionagethriller rond afgedankte geheim agenten en een weergaloze Gary Oldman. Compacte 6-delige seizoenen met ijzersterke intriges.'
+      },
+      {
+        id: 'sr-eu-2',
+        region: 'Europees',
+        title: 'Say Nothing',
+        year: '2024',
+        country: 'Ierland / VS',
+        duration: 'Miniserie · 9 afl.',
+        genre: 'Docu & Waargebeurd',
+        imdbScore: 'IMDb 8.1',
+        criticBadge: 'Volkskrant ★★★★★',
+        rationale: 'Aangrijpende, strakke miniserie over de Noord-Ierse Troubles en de prijs van ideologie. Zelfde historische ernst en morele gelaagdheid als Chernobyl.'
+      },
+      {
+        id: 'sr-as-1',
+        region: 'Aziatisch',
+        title: 'Shōgun',
+        year: '2024',
+        country: 'Japan / VS',
+        duration: '1 seizoen · 10 afl.',
+        genre: 'Drama & Macht',
+        imdbScore: 'IMDb 8.6',
+        criticBadge: 'NRC ★★★★★',
+        rationale: 'Meedogenloos politiek schaakspel in feodaal Japan met uitzonderlijk hoge informatiedichtheid. Elk gesprek is een machtsstrijd zonder één overtollige scène.'
+      },
+      {
+        id: 'sr-as-2',
+        region: 'Aziatisch',
+        title: 'Solo Leveling',
+        year: '2024–2025',
+        country: 'Japan / Zuid-Korea',
+        duration: '2 seizoenen · 25 afl.',
+        genre: 'Animatie & Anime',
+        imdbScore: 'IMDb 8.6',
+        criticBadge: 'RT 96%',
+        rationale: 'Puur tempo, messcherpe animatie en constante progressie rond een zwakke jager die het systeem kraakt. Nul opvulling, ideaal voor directe energie.'
+      },
+      {
+        id: 'sr-us-1',
+        region: 'Amerikaans',
+        title: 'The Studio',
+        year: '2025',
+        country: 'VS',
+        duration: '1 seizoen · 10 afl.',
+        genre: 'Politiek & Satire',
+        imdbScore: 'IMDb 8.1',
+        criticBadge: 'Empire ★★★★★',
+        rationale: 'Razendsnelle Hollywood-satire van Seth Rogen vol one-shot chaos, ijdelheid en bedrijfspaniek. Direct verwant aan de ongemakkelijke energie van Curb en Veep.'
+      },
+      {
+        id: 'sr-us-2',
+        region: 'Amerikaans',
+        title: 'The Penguin',
+        year: '2024',
+        country: 'VS',
+        duration: 'Miniserie · 8 afl.',
+        genre: 'Drama & Macht',
+        imdbScore: 'IMDb 8.6',
+        criticBadge: 'Empire ★★★★★',
+        rationale: 'Vergeet superheldenclichés: dit is een grimmig, strak afgerond maffiadrama in de lijn van The Sopranos met een onherkenbare, briljante Colin Farrell.'
+      },
+      {
+        id: 'sr-wc-1',
+        region: 'Wildcard',
+        title: 'Hacks',
+        year: '2024–2025 (S3–S4)',
+        country: 'VS',
+        duration: '30 min/afl.',
+        genre: 'Politiek & Satire',
+        imdbScore: 'IMDb 8.2',
+        criticBadge: 'Metacritic 90',
+        rationale: 'Messcherpe dialogen en een genadeloze generatiebotsing in de Amerikaanse comedy-industrie. Cynisch, geestig en vrij van goedkoop sentiment.'
+      },
+      {
+        id: 'sr-wc-2',
+        region: 'Wildcard',
+        title: 'Ripley',
+        year: '2024',
+        country: 'VS / Italië',
+        duration: 'Miniserie · 8 afl.',
+        genre: 'Spionage & Thriller',
+        imdbScore: 'IMDb 8.1',
+        criticBadge: 'NRC ★★★★★',
+        rationale: 'In haarscherp zwart-wit gefilmde psychologische thriller met Andrew Scott als ijskoude oplichter. Elke aflevering is een kille, minutieus opgebouwde spanningsboog.'
+      }
+    ];
+
+    const INITIAL_WATCHLIST = [
+      { id: 'wl-1', title: 'Pluribus', type: 'TV-Serie', year: '2025–', note: 'Vince Gilligan (Breaking Bad/Saul) met Rhea Seehorn' },
+      { id: 'wl-2', title: 'Repo Man', type: 'Film', year: '1984', note: 'Cult sci-fi/komedie om nog eens te checken' },
+      { id: 'wl-3', title: 'You Can See Everything', type: 'Documentaire', year: '2026', note: 'Nathan Fielder & Lance Oppenheim over Elizabeth Holmes' },
+      { id: 'wl-4', title: 'I Play Rocky', type: 'Film', year: '2026', note: 'Uit eigen kijklijst' },
+      { id: 'wl-5', title: 'The Further Mis-Adventures of Cliff Booth', type: 'Film', year: '2026', note: 'Uit eigen kijklijst' }
+    ];
+
+    const INITIAL_RATINGS = [
+      // Briljant
+      { id: 'r-1', title: 'Chernobyl', type: 'TV-Serie', rating: 'Briljant', note: 'Strakke miniserie, institutionele ontmaskering' },
+      { id: 'r-2', title: 'Watchmen', type: 'TV-Serie', rating: 'Briljant', note: '1 seizoen, ijzersterke opbouw' },
+      { id: 'r-3', title: 'Succession (S1)', type: 'TV-Serie', rating: 'Briljant', note: 'Eerste seizoen briljant, daarna minder' },
+      { id: 'r-4', title: 'The Wire (S1)', type: 'TV-Serie', rating: 'Briljant', note: 'Eerste seizoen uitmuntend' },
+      { id: 'r-5', title: 'The Sopranos', type: 'TV-Serie', rating: 'Briljant', note: 'Over het geheel ijzersterk' },
+      { id: 'r-6', title: 'Veep', type: 'TV-Serie', rating: 'Briljant', note: 'Bij tijden briljant en heel grappig' },
+      { id: 'r-7', title: 'Reservation Dogs', type: 'TV-Serie', rating: 'Briljant', note: 'Klassieker' },
+      { id: 'r-8', title: 'Spider-Man: Into the Spider-Verse', type: 'Film', rating: 'Briljant', note: 'Visueel en ritmisch topniveau' },
+      // Goed
+      { id: 'r-9', title: 'Breaking Bad', type: 'TV-Serie', rating: 'Goed', note: '' },
+      { id: 'r-10', title: 'Better Call Saul', type: 'TV-Serie', rating: 'Goed', note: '' },
+      { id: 'r-11', title: 'BoJack Horseman', type: 'TV-Serie', rating: 'Goed', note: '' },
+      { id: 'r-12', title: 'Friends', type: 'TV-Serie', rating: 'Goed', note: '' },
+      { id: 'r-13', title: 'Fleabag', type: 'TV-Serie', rating: 'Goed', note: '' },
+      { id: 'r-14', title: 'The Leftovers', type: 'TV-Serie', rating: 'Goed', note: '' },
+      { id: 'r-15', title: 'Curb Your Enthusiasm', type: 'TV-Serie', rating: 'Goed', note: '' },
+      { id: 'r-16', title: "The Queen's Gambit", type: 'TV-Serie', rating: 'Goed', note: '' },
+      { id: 'r-17', title: 'The Bureau (Le Bureau des Légendes)', type: 'TV-Serie', rating: 'Goed', note: 'Al gezien' },
+      // Vermaak
+      { id: 'r-18', title: 'Attack on Titan', type: 'TV-Serie', rating: 'Vermaak', note: 'Grappig' },
+      { id: 'r-19', title: 'My Life as a Zucchini', type: 'Film', rating: 'Vermaak', note: 'Grappig' },
+      { id: 'r-20', title: 'Ted Lasso', type: 'TV-Serie', rating: 'Vermaak', note: 'Grappig vermaak' },
+      // Mwoah
+      { id: 'r-21', title: 'Only Murders in the Building', type: 'TV-Serie', rating: 'Mwoah', note: '' },
+      { id: 'r-22', title: 'Succession (latere seizoenen)', type: 'TV-Serie', rating: 'Mwoah', note: 'Herhaling na S1' },
+      // Niks
+      { id: 'r-23', title: 'Come See Me in the Good Light', type: 'Documentaire', rating: 'Niks', note: '' }
+    ];
+
+    function deepClone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function getDefaultState() {
+      return {
+        activeTab: 'selectie',
+        medium: 'series', // 'series' | 'films'
+        genre: 'Alle genres',
+        period: 'mix', // 'mix' | 'recent'
+        ratingFilter: 'Alles',
+        selections: {
+          films_mix: deepClone(INITIAL_FILMS_MIX),
+          films_recent: deepClone(INITIAL_FILMS_RECENT),
+          series_mix: deepClone(INITIAL_SERIES_MIX),
+          series_recent: deepClone(INITIAL_SERIES_RECENT)
+        },
+        lastRefresh: {
+          films_mix: 'Standaardselectie',
+          films_recent: 'Standaardselectie (2024–2026)',
+          series_mix: 'Standaardselectie',
+          series_recent: 'Standaardselectie (2024–2026)'
+        },
+        currentlyFollowing: null,
+        watchlist: deepClone(INITIAL_WATCHLIST),
+        ratings: deepClone(INITIAL_RATINGS),
+        skipped: []
+      };
+    }
+
+    function getSlotKey(medium = state.medium, period = state.period) {
+      return `${medium}_${period}`;
+    }
+
+    // =========================================================================
+    // HULPFUNCTIES & SYNCHRONISATIE
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeTitle(title) {
+      return String(title ?? '')
+        .toLowerCase()
+        .replace(/\s*\([^)]*\)\s*/g, ' ')
+        .replace(/[^a-z0-9\s]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function titlesMatch(a, b) {
+      const na = normalizeTitle(a);
+      const nb = normalizeTitle(b);
+      if (!na || !nb) return false;
+      return na === nb;
+    }
+
+    // Synchroniseer Nu Volgen, Kijklijst en actieve selecties met Gezien (ratings) en Overgeslagen (skipped)
+    function syncStateLists(targetState) {
+      if (!targetState) return;
+      const excludedTitles = [
+        ...(Array.isArray(targetState.ratings) ? targetState.ratings.map(r => r.title) : []),
+        ...(Array.isArray(targetState.skipped) ? targetState.skipped : [])
+      ];
+
+      const isExcluded = (title) => excludedTitles.some(ex => titlesMatch(ex, title));
+
+      if (targetState.currentlyFollowing && isExcluded(targetState.currentlyFollowing.title)) {
+        targetState.currentlyFollowing = null;
+      }
+
+      if (Array.isArray(targetState.watchlist)) {
+        targetState.watchlist = targetState.watchlist.filter(item => !isExcluded(item.title));
+      }
+
+      if (targetState.selections && typeof targetState.selections === 'object') {
+        Object.keys(targetState.selections).forEach(key => {
+          if (Array.isArray(targetState.selections[key])) {
+            targetState.selections[key] = targetState.selections[key].filter(item => !isExcluded(item.title));
+          }
+        });
+      }
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const toast = document.createElement('div');
+      const borderColor = type === 'error'
+        ? 'border-red-700/80 bg-red-950/90 text-red-100'
+        : type === 'gold'
+          ? 'border-gold/60 bg-surface/95 text-ink'
+          : 'border-borderSubtle bg-surface/95 text-ink';
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm backdrop-blur-md transition-all duration-300 ${borderColor}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        setTimeout(() => toast.remove(), 260);
+      }, 3000);
+    }
+
+    function getRatingBadgeClass(rating) {
+      switch (rating) {
+        case 'Briljant':
+          return 'bg-goldMuted text-gold border-gold/40';
+        case 'Goed':
+          return 'bg-emerald-950/60 text-emerald-300 border-emerald-800/60';
+        case 'Vermaak':
+          return 'bg-sky-950/60 text-sky-300 border-sky-800/60';
+        case 'Mwoah':
+          return 'bg-amber-950/50 text-amber-300 border-amber-800/50';
+        case 'Niks':
+          return 'bg-red-950/60 text-red-300 border-red-800/60';
+        default:
+          return 'bg-surfaceHover text-silver border-borderSubtle';
+      }
+    }
+
+    // =========================================================================
+    // STATE MANAGEMENT (LOCALSTORAGE + MIGRATIE)
+    // =========================================================================
+    let state = loadState();
+    let activeRatingCardId = null; // Voor inline rating picker op selectiekaarten
+    let activeWatchlistRatingId = null; // Voor inline rating picker op kijklijst
+    let isFollowingRatingOpen = false;
+    let isLoading = false;
+
+    function loadState() {
+      try {
+        const defaults = getDefaultState();
+        const rawV2 = localStorage.getItem(STORAGE_KEY);
+        if (rawV2) {
+          const parsed = JSON.parse(rawV2);
+          const merged = {
+            ...defaults,
+            ...parsed,
+            selections: { ...defaults.selections, ...(parsed.selections || {}) },
+            lastRefresh: { ...defaults.lastRefresh, ...(parsed.lastRefresh || {}) }
+          };
+          if (!GENRES.includes(merged.genre)) merged.genre = 'Alle genres';
+          syncStateLists(merged);
+          return merged;
+        }
+        // Migreer gebruikersdata (reviews, kijklijst, overgeslagen, nu volgen) uit v1
+        const rawV1 = localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (rawV1) {
+          const legacy = JSON.parse(rawV1);
+          const migrated = {
+            ...defaults,
+            activeTab: legacy.activeTab || 'selectie',
+            medium: legacy.medium || 'series',
+            period: legacy.period || 'mix',
+            currentlyFollowing: legacy.currentlyFollowing || null,
+            watchlist: Array.isArray(legacy.watchlist) ? legacy.watchlist : defaults.watchlist,
+            ratings: Array.isArray(legacy.ratings) ? legacy.ratings : defaults.ratings,
+            skipped: Array.isArray(legacy.skipped) ? legacy.skipped : []
+          };
+          syncStateLists(migrated);
+          return migrated;
+        }
+        syncStateLists(defaults);
+        return defaults;
+      } catch (e) {
+        const fallback = getDefaultState();
+        syncStateLists(fallback);
+        return fallback;
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Opslaan in browsergeheugen mislukt.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // NAVIGATIE & FILTERS
+    // =========================================================================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      activeRatingCardId = null;
+      activeWatchlistRatingId = null;
+      isFollowingRatingOpen = false;
+      saveState();
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function setMedium(medium) {
+      if (state.medium === medium) return;
+      state.medium = medium;
+      activeRatingCardId = null;
+      saveState();
+      renderSelectionView(true);
+    }
+
+    function setPeriod(period) {
+      if (state.period === period) return;
+      state.period = period;
+      activeRatingCardId = null;
+      saveState();
+      renderSelectionView(true);
+    }
+
+    function setGenre(genre) {
+      state.genre = genre;
+      activeRatingCardId = null;
+      saveState();
+      renderSelectionView(true);
+    }
+
+    function setRatingFilter(filter) {
+      state.ratingFilter = filter;
+      saveState();
+      renderProfileView();
+    }
+
+    // =========================================================================
+    // ACTIES: VOLGEN, KIJKLIJST, BEOORDELEN, OVERSLAAN
+    // =========================================================================
+    function findItemInActiveSelection(itemId) {
+      const slot = getSlotKey();
+      const list = state.selections[slot] || [];
+      return list.find(item => item.id === itemId) || null;
+    }
+
+    function startFollowingFromSelection(itemId) {
+      const item = findItemInActiveSelection(itemId);
+      if (!item) return;
+      state.currentlyFollowing = {
+        id: 'cf-' + Date.now(),
+        title: item.title,
+        year: item.year || '',
+        country: item.country || '',
+        genre: item.genre || '',
+        duration: item.duration || '',
+        progressNote: 'Net begonnen — S1E1'
+      };
+      // Verwijder eventueel uit kijklijst om dubbelingen te voorkomen
+      state.watchlist = state.watchlist.filter(w => !titlesMatch(w.title, item.title));
+      saveState();
+      showToast(`Je volgt nu "${item.title}".`, 'gold');
+      renderAll();
+    }
+
+    function startFollowingFromWatchlist(wlId) {
+      const item = state.watchlist.find(w => w.id === wlId);
+      if (!item) return;
+      state.currentlyFollowing = {
+        id: 'cf-' + Date.now(),
+        title: item.title,
+        year: item.year || '',
+        country: '',
+        genre: item.type || 'TV-Serie',
+        duration: '',
+        progressNote: item.note || 'Net begonnen — S1E1'
+      };
+      state.watchlist = state.watchlist.filter(w => w.id !== wlId);
+      saveState();
+      showToast(`Je volgt nu "${item.title}".`, 'gold');
+      renderWatchlistView();
+    }
+
+    function updateFollowingProgress(note) {
+      if (!state.currentlyFollowing) return;
+      state.currentlyFollowing.progressNote = note;
+      saveState();
+    }
+
+    function stopFollowing() {
+      if (!state.currentlyFollowing) return;
+      const title = state.currentlyFollowing.title;
+      state.currentlyFollowing = null;
+      isFollowingRatingOpen = false;
+      saveState();
+      showToast(`"${title}" uit Nu Volgen gehaald.`);
+      renderWatchlistView();
+    }
+
+    function toggleFollowingRating() {
+      isFollowingRatingOpen = !isFollowingRatingOpen;
+      renderWatchlistView();
+    }
+
+    function rateCurrentlyFollowing(score) {
+      if (!state.currentlyFollowing) return;
+      const title = state.currentlyFollowing.title;
+      const note = state.currentlyFollowing.progressNote || '';
+      upsertRating(title, 'TV-Serie', score, note);
+      isFollowingRatingOpen = false;
+      syncStateLists(state);
+      saveState();
+      showToast(`"${title}" afgerond als ${score}.`, 'gold');
+      renderAll();
+    }
+
+    function addToWatchlistFromSelection(itemId) {
+      const item = findItemInActiveSelection(itemId);
+      if (!item) return;
+      const exists = state.watchlist.some(w => titlesMatch(w.title, item.title));
+      if (exists) {
+        showToast(`"${item.title}" staat al op je kijklijst.`);
+        return;
+      }
+      state.watchlist.unshift({
+        id: 'wl-' + Date.now(),
+        title: item.title,
+        type: state.medium === 'series' ? 'TV-Serie' : 'Film',
+        year: item.year || '',
+        note: `${item.country || ''} · ${item.imdbScore || ''} ${item.criticBadge ? '· ' + item.criticBadge : ''}`.trim()
+      });
+      saveState();
+      showToast(`"${item.title}" toegevoegd aan je kijklijst.`, 'gold');
+      renderAll();
+    }
+
+    function addManualWatchlist(event) {
+      event.preventDefault();
+      const titleInput = document.getElementById('wl-input-title');
+      const typeInput = document.getElementById('wl-input-type');
+      const yearInput = document.getElementById('wl-input-year');
+      const title = titleInput.value.trim();
+      if (!title) return;
+
+      const exists = state.watchlist.some(w => titlesMatch(w.title, title));
+      if (exists) {
+        showToast(`"${title}" staat al op je kijklijst.`);
+        return;
+      }
+
+      state.watchlist.unshift({
+        id: 'wl-' + Date.now(),
+        title,
+        type: typeInput.value,
+        year: yearInput.value.trim(),
+        note: 'Handmatig toegevoegd'
+      });
+      titleInput.value = '';
+      yearInput.value = '';
+      saveState();
+      showToast(`"${title}" op je kijklijst gezet.`, 'gold');
+      renderWatchlistView();
+    }
+
+    function removeFromWatchlist(wlId) {
+      const item = state.watchlist.find(w => w.id === wlId);
+      state.watchlist = state.watchlist.filter(w => w.id !== wlId);
+      saveState();
+      if (item) showToast(`"${item.title}" verwijderd van je kijklijst.`);
+      renderWatchlistView();
+    }
+
+    function toggleWatchlistRating(wlId) {
+      activeWatchlistRatingId = activeWatchlistRatingId === wlId ? null : wlId;
+      renderWatchlistView();
+    }
+
+    function rateWatchlistItem(wlId, score) {
+      const item = state.watchlist.find(w => w.id === wlId);
+      if (!item) return;
+      upsertRating(item.title, item.type || 'Film', score, '');
+      activeWatchlistRatingId = null;
+      syncStateLists(state);
+      saveState();
+      showToast(`"${item.title}" beoordeeld als ${score}.`, 'gold');
+      renderAll();
+    }
+
+    function toggleCardRating(itemId) {
+      activeRatingCardId = activeRatingCardId === itemId ? null : itemId;
+      renderSelectionView(false);
+    }
+
+    function rateSelectionItem(itemId, score) {
+      const item = findItemInActiveSelection(itemId);
+      if (!item) return;
+      const type = state.medium === 'series' ? 'TV-Serie' : 'Film';
+      upsertRating(item.title, type, score, '');
+      activeRatingCardId = null;
+      syncStateLists(state);
+      saveState();
+      showToast(`"${item.title}" opgeslagen als ${score}.`, 'gold');
+      renderAll();
+    }
+
+    function skipSelectionItem(itemId) {
+      const item = findItemInActiveSelection(itemId);
+      if (!item) return;
+      if (!state.skipped.some(s => titlesMatch(s, item.title))) {
+        state.skipped.unshift(item.title);
+      }
+      activeRatingCardId = null;
+      syncStateLists(state);
+      saveState();
+      showToast(`"${item.title}" overgeslagen en uitgesloten.`);
+      renderAll();
+    }
+
+    function upsertRating(title, type, rating, note) {
+      const idx = state.ratings.findIndex(r => titlesMatch(r.title, title));
+      if (idx >= 0) {
+        state.ratings[idx] = {
+          ...state.ratings[idx],
+          title,
+          type: type || state.ratings[idx].type,
+          rating,
+          note: note !== undefined && note !== '' ? note : state.ratings[idx].note
+        };
+      } else {
+        state.ratings.unshift({
+          id: 'r-' + Date.now(),
+          title,
+          type: type || 'TV-Serie',
+          rating,
+          note: note || ''
+        });
+      }
+      // Verwijder uit overgeslagen indien daar aanwezig
+      state.skipped = state.skipped.filter(s => !titlesMatch(s, title));
+    }
+
+    function addRatingFromForm(event) {
+      event.preventDefault();
+      const titleEl = document.getElementById('rate-title');
+      const typeEl = document.getElementById('rate-type');
+      const scoreEl = document.getElementById('rate-score');
+      const noteEl = document.getElementById('rate-note');
+
+      const title = titleEl.value.trim();
+      if (!title) return;
+
+      upsertRating(title, typeEl.value, scoreEl.value, noteEl.value.trim());
+      syncStateLists(state);
+      saveState();
+
+      titleEl.value = '';
+      noteEl.value = '';
+      showToast(`"${title}" toegevoegd als ${scoreEl.value}.`, 'gold');
+      renderAll();
+    }
+
+    function updateRatingScore(ratingId, newScore) {
+      const item = state.ratings.find(r => r.id === ratingId);
+      if (!item) return;
+      item.rating = newScore;
+      saveState();
+      showToast(`"${item.title}" bijgewerkt naar ${newScore}.`);
+      renderProfileView();
+    }
+
+    function deleteRating(ratingId) {
+      const item = state.ratings.find(r => r.id === ratingId);
+      state.ratings = state.ratings.filter(r => r.id !== ratingId);
+      saveState();
+      if (item) showToast(`"${item.title}" verwijderd uit beoordelingen.`);
+      renderProfileView();
+    }
+
+    function unskipTitle(index) {
+      const removed = state.skipped.splice(index, 1)[0];
+      saveState();
+      if (removed) showToast(`"${removed}" weer toegestaan in toekomstige selecties.`);
+      renderProfileView();
+    }
+
+    // Inline reset bevestiging (geen confirm())
+    function showResetConfirm() {
+      document.getElementById('reset-default-wrapper').classList.add('hidden');
+      document.getElementById('reset-confirm-wrapper').classList.remove('hidden');
+    }
+
+    function cancelResetConfirm() {
+      document.getElementById('reset-confirm-wrapper').classList.add('hidden');
+      document.getElementById('reset-default-wrapper').classList.remove('hidden');
+    }
+
+    function confirmResetAll() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = getDefaultState();
+      syncStateLists(state);
+      saveState();
+      cancelResetConfirm();
+      showToast('Standaardprofiel en selecties hersteld.', 'gold');
+      renderAll();
+    }
+
+    // =========================================================================
+    // GEMINI API: 2-WEKELIJKSE CURATOR-SELECTIE
+    // =========================================================================
+    function showErrorBanner(msg) {
+      const banner = document.getElementById('api-error-banner');
+      const text = document.getElementById('api-error-text');
+      if (banner && text) {
+        text.textContent = msg;
+        banner.classList.remove('hidden');
+      }
+    }
+
+    function hideErrorBanner() {
+      const banner = document.getElementById('api-error-banner');
+      if (banner) banner.classList.add('hidden');
+    }
+
+    async function fetchWithRetry(url, options, maxRetries = 3) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const response = await fetch(url, options);
+          if (!response.ok) {
+            const errText = await response.text().catch(() => '');
+            if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
+              await new Promise(res => setTimeout(res, delay));
+              delay *= 2;
+              continue;
+            }
+            throw new Error(`HTTP ${response.status}: ${errText.slice(0, 180) || response.statusText}`);
+          }
+          return await response.json();
+        } catch (err) {
+          if (attempt === maxRetries) throw err;
+          await new Promise(res => setTimeout(res, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    async function generateSelection(overrideGenre = null) {
+      if (isLoading) return;
+      isLoading = true;
+      hideErrorBanner();
+
+      const targetGenre = overrideGenre || state.genre;
+      const slotKey = getSlotKey();
+      const mediumLabel = state.medium === 'series' ? 'TV-series' : 'films';
+      const periodText = state.period === 'recent'
+        ? 'UITSLUITEND recente releases uit 2024, 2025 of 2026 (focus op 5-sterren must-sees van Empire, Volkskrant, NRC, The Guardian)'
+        : 'een uitgebalanceerde mix van moderne klassiekers, tijdloze meesterwerken en recente toppers';
+
+      const loadingPanel = document.getElementById('loading-panel');
+      const loadingText = document.getElementById('loading-status-text');
+      const btnGenerate = document.getElementById('btn-generate');
+
+      if (loadingText) {
+        loadingText.textContent = `Curator selecteert 8 ${mediumLabel} (${state.period === 'recent' ? '2024–2026' : 'Mix'}${targetGenre !== 'Alle genres' ? ' · ' + targetGenre : ''})...`;
+      }
+      if (loadingPanel) loadingPanel.classList.remove('hidden');
+      if (btnGenerate) btnGenerate.disabled = true;
+
+      try {
+        const brilliant = state.ratings.filter(r => r.rating === 'Briljant').map(r => `${r.title}${r.note ? ' (' + r.note + ')' : ''}`);
+        const good = state.ratings.filter(r => r.rating === 'Goed').map(r => r.title);
+        const mehOrBad = state.ratings.filter(r => r.rating === 'Mwoah' || r.rating === 'Niks').map(r => `${r.title} [${r.rating}]`);
+
+        const excludeSet = new Set([
+          ...state.ratings.map(r => r.title),
+          ...state.skipped,
+          ...state.watchlist.map(w => w.title),
+          ...(state.currentlyFollowing ? [state.currentlyFollowing.title] : []),
+          ...(state.selections[slotKey] || []).map(item => item.title)
+        ]);
+        const excludeList = Array.from(excludeSet).slice(0, 120);
+
+        const prompt = `Je bent een strenge, smaakvolle film- en serieredacteur (niveau NRC, Volkskrant, Empire).
+Stel precies 8 ${mediumLabel} samen voor een Nederlandse kijker.
+
+SMAAKPROFIEL:
+- Kern: hoge informatiedichtheid, strakke 1-seizoensbogen of miniseries, institutionele ontmaskering, spionage/macht/politiek, messcherpe satire; lage tolerantie voor gerekte seizoenen, uitleggerigheid of goedkoop sentiment.
+- Briljant gevonden: ${brilliant.join(', ') || 'Chernobyl, Watchmen, Veep, The Sopranos'}
+- Goed gevonden: ${good.join(', ') || 'Breaking Bad, Better Call Saul, Fleabag'}
+- Mwoah of Niks gevonden: ${mehOrBad.join(', ') || 'Only Murders in the Building, Come See Me in the Good Light'}
+
+OPDRACHT:
+- Medium: ${mediumLabel}
+- Periode: ${periodText}
+- Genre-focus: ${targetGenre === 'Alle genres' ? 'Vrije verdeling over de beschikbare genres' : `ALLE 8 titels moeten passen binnen het genre "${targetGenre}"`}
+- Verplichte regioverdeling (EXACT 2 per regio):
+  - 2x "Europees"
+  - 2x "Aziatisch"
+  - 2x "Amerikaans"
+  - 2x "Wildcard" (bijv. Zuid-Amerika, Midden-Oosten, animatie, docu of eigenzinnige cult)
+- UITSLUITEN (noem GEEN van deze titels): ${excludeList.join(', ')}
+
+Gebruik voor "genre" UITSLUITEND één van deze exacte waarden:
+"Politiek & Satire", "Spionage & Thriller", "Drama & Macht", "Docu & Waargebeurd", "Animatie & Anime", "Sci-Fi & Wildcard".
+
+Antwoord UITSLUITEND met valide JSON in dit exacte formaat (geen markdown, geen extra tekst):
+{
+  "items": [
+    {
+      "region": "Europees",
+      "title": "Titel",
+      "year": "2024",
+      "country": "Land",
+      "duration": "bijv. 118 min of 1 seizoen · 8 afl.",
+      "genre": "Spionage & Thriller",
+      "imdbScore": "IMDb 8.1",
+      "criticBadge": "Volkskrant ★★★★★",
+      "rationale": "Korte, concrete Nederlandse uitleg (2 zinnen) waarom dit bij dit smaakprofiel past."
+    }
+  ]
+}`;
+
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const payload = {
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.75,
+            responseMimeType: 'application/json'
+          }
+        };
+
+        const data = await fetchWithRetry(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) {
+          throw new Error('Leeg antwoord ontvangen van de API.');
+        }
+
+        const cleanedJson = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+        const parsed = JSON.parse(cleanedJson);
+        const items = Array.isArray(parsed.items) ? parsed.items : (Array.isArray(parsed) ? parsed : null);
+
+        if (!items || items.length === 0) {
+          throw new Error('Geen geldige selectielijst in het API-antwoord gevonden.');
+        }
+
+        const validRegions = ['Europees', 'Aziatisch', 'Amerikaans', 'Wildcard'];
+        const normalized = items.slice(0, 8).map((item, idx) => ({
+          id: `gen-${slotKey}-${Date.now()}-${idx}`,
+          region: validRegions.includes(item.region) ? item.region : validRegions[Math.floor(idx / 2) % 4],
+          title: String(item.title || 'Onbekende titel').trim(),
+          year: String(item.year || '').trim(),
+          country: String(item.country || '').trim(),
+          duration: String(item.duration || '').trim(),
+          genre: GENRES.includes(item.genre) ? item.genre : (targetGenre !== 'Alle genres' ? targetGenre : 'Drama & Macht'),
+          imdbScore: String(item.imdbScore || 'IMDb —').trim(),
+          criticBadge: String(item.criticBadge || 'Redactiekeuze').trim(),
+          rationale: String(item.rationale || '').trim()
+        }));
+
+        state.selections[slotKey] = normalized;
+        const nowStr = new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        state.lastRefresh[slotKey] = `Ververst: ${nowStr}`;
+        syncStateLists(state);
+        saveState();
+
+        showToast(`8 nieuwe ${mediumLabel} geselecteerd.`, 'gold');
+        renderSelectionView(true);
+      } catch (err) {
+        showErrorBanner(`Kon geen nieuwe selectie ophalen (${err.message}). Controleer of de Gemini API beschikbaar is in deze omgeving.`);
+      } finally {
+        isLoading = false;
+        if (loadingPanel) loadingPanel.classList.add('hidden');
+        if (btnGenerate) btnGenerate.disabled = false;
+      }
+    }
+
+    // =========================================================================
+    // RENDERING
+    // =========================================================================
+    function renderAll() {
+      renderTabs();
+      renderSelectionView(false);
+      renderWatchlistView();
+      renderProfileView();
+    }
+
+    function renderTabs() {
+      const tabs = ['selectie', 'kijklijst', 'profiel'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`tab-${t}`);
+        const view = document.getElementById(`view-${t}`);
+        const active = state.activeTab === t;
+        if (btn) {
+          btn.className = active
+            ? 'tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap cursor-pointer bg-gold text-obsidian shadow-sm'
+            : 'tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap cursor-pointer text-silver hover:text-ink hover:bg-surfaceHover';
+        }
+        if (view) {
+          view.classList.toggle('hidden', !active);
+        }
+      });
+    }
+
+    function renderSelectionView(animate = false) {
+      const slotKey = getSlotKey();
+      const allItems = state.selections[slotKey] || [];
+      const filteredItems = state.genre === 'Alle genres'
+        ? allItems
+        : allItems.filter(item => item.genre === state.genre);
+
+      // Medium knoppen
+      const btnSeries = document.getElementById('btn-medium-series');
+      const btnFilms = document.getElementById('btn-medium-films');
+      if (btnSeries && btnFilms) {
+        btnSeries.className = state.medium === 'series'
+          ? 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer bg-gold text-obsidian'
+          : 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer text-silver hover:text-ink';
+        btnFilms.className = state.medium === 'films'
+          ? 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer bg-gold text-obsidian'
+          : 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer text-silver hover:text-ink';
+      }
+
+      // Periode knoppen
+      const btnMix = document.getElementById('btn-period-mix');
+      const btnRecent = document.getElementById('btn-period-recent');
+      if (btnMix && btnRecent) {
+        btnMix.className = state.period === 'mix'
+          ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer bg-surfaceHover text-ink border border-gold/50'
+          : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer text-silver hover:text-ink border border-transparent';
+        btnRecent.className = state.period === 'recent'
+          ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer bg-surfaceHover text-gold border border-gold/60'
+          : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer text-silver hover:text-ink border border-transparent';
+      }
+
+      // Laatste verversing
+      const refreshLabel = document.getElementById('last-refresh-label');
+      if (refreshLabel) {
+        refreshLabel.textContent = state.lastRefresh[slotKey] || '';
+      }
+
+      // Genre pills met live telling
+      const pillsContainer = document.getElementById('genre-pills-container');
+      if (pillsContainer) {
+        pillsContainer.innerHTML = GENRES.map(g => {
+          const count = g === 'Alle genres'
+            ? allItems.length
+            : allItems.filter(item => item.genre === g).length;
+          const active = state.genre === g;
+          const cls = active
+            ? 'bg-goldMuted text-gold border-gold/60 font-semibold'
+            : 'bg-surface text-silver border-borderSubtle hover:text-ink hover:border-silver/40';
+          return `
+            <button onclick="setGenre('${escapeHtml(g)}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border transition whitespace-nowrap cursor-pointer ${cls}">
+              <span>${escapeHtml(g)}</span>
+              <span class="text-[10px] opacity-75">(${count})</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      // Statusbalk
+      const statusText = document.getElementById('selection-status-text');
+      const statusAction = document.getElementById('selection-status-action');
+      const mediumName = state.medium === 'series' ? 'TV-series' : 'films';
+      const periodName = state.period === 'recent' ? 'Recent (2024–2026)' : 'Mix (Tijdloos + Nieuw)';
+
+      if (statusText) {
+        statusText.textContent = `Actief: ${filteredItems.length} ${mediumName} · ${periodName}${state.genre !== 'Alle genres' ? ' · Genre: ' + state.genre : ''}`;
+      }
+      if (statusAction) {
+        if (state.genre !== 'Alle genres') {
+          statusAction.innerHTML = `
+            <button onclick="generateSelection('${escapeHtml(state.genre)}')" class="text-xs bg-goldMuted hover:bg-gold/25 text-gold border border-gold/40 px-3 py-1.5 rounded-lg font-medium transition cursor-pointer">
+              Genereer 8 ${escapeHtml(state.genre)} titels
+            </button>
+            <button onclick="setGenre('Alle genres')" class="text-xs text-silver hover:text-ink px-2 py-1.5 rounded-lg cursor-pointer">
+              Toon alles
+            </button>
+          `;
+        } else {
+          statusAction.innerHTML = `<span class="text-xs text-silver hidden sm:inline">2 Europees · 2 Aziatisch · 2 Amerikaans · 2 Wildcard</span>`;
+        }
+      }
+
+      // Selectie grid per regio
+      const grid = document.getElementById('selection-grid');
+      if (!grid) return;
+
+      if (filteredItems.length === 0) {
+        grid.innerHTML = `
+          <div class="bg-surface border border-borderSubtle rounded-2xl p-8 text-center space-y-3">
+            <p class="font-editorial text-xl text-ink">Geen titels in deze filterweergave</p>
+            <p class="text-xs text-silver max-w-md mx-auto">
+              Er zijn momenteel geen ${mediumName} zichtbaar voor "${escapeHtml(state.genre)}" in ${escapeHtml(periodName)}.
+            </p>
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
+              <button onclick="generateSelection('${escapeHtml(state.genre)}')" class="bg-gold hover:bg-[#e0b766] text-obsidian font-semibold text-xs sm:text-sm px-4 py-2 rounded-xl transition cursor-pointer">
+                Genereer 8 ${escapeHtml(state.genre === 'Alle genres' ? mediumName : state.genre + ' titels')}
+              </button>
+              ${state.genre !== 'Alle genres' ? `
+                <button onclick="setGenre('Alle genres')" class="bg-surfaceHover hover:bg-borderSubtle text-ink text-xs sm:text-sm px-4 py-2 rounded-xl border border-borderSubtle transition cursor-pointer">
+                  Terug naar alle genres
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const sectionsHtml = REGION_META.map(reg => {
+        const regItems = filteredItems.filter(item => item.region === reg.key);
+        if (regItems.length === 0) return '';
+
+        const cardsHtml = regItems.map(item => {
+          const isRatingOpen = activeRatingCardId === item.id;
+          const isInWatchlist = state.watchlist.some(w => titlesMatch(w.title, item.title));
+          const isFollowing = state.currentlyFollowing && titlesMatch(state.currentlyFollowing.title, item.title);
+
+          return `
+            <article class="bg-surface hover:bg-surfaceHover/60 border border-borderSubtle rounded-2xl p-5 flex flex-col justify-between gap-4 transition">
+              <div class="space-y-3">
+                <!-- Metadata rij -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-silver">
+                    <span class="px-2 py-0.5 rounded-md bg-obsidian border border-borderSubtle text-ink/90">${escapeHtml(item.country || reg.label)}</span>
+                    ${item.year ? `<span>${escapeHtml(item.year)}</span>` : ''}
+                    ${item.duration ? `<span>· ${escapeHtml(item.duration)}</span>` : ''}
+                    ${state.period === 'recent' ? `<span class="px-1.5 py-0.5 rounded-md bg-goldMuted text-gold border border-gold/40 font-semibold">2024–2026</span>` : ''}
+                  </div>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full bg-obsidian border border-borderSubtle text-silver">${escapeHtml(item.genre)}</span>
+                </div>
+
+                <!-- Titel & Scores -->
+                <div class="space-y-1.5">
+                  <h3 class="font-editorial text-xl sm:text-2xl font-medium text-ink leading-snug">
+                    ${escapeHtml(item.title)}
+                  </h3>
+                  <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <span class="font-semibold text-gold">${escapeHtml(item.imdbScore)}</span>
+                    ${item.criticBadge ? `<span class="text-silver">· ${escapeHtml(item.criticBadge)}</span>` : ''}
+                  </div>
+                </div>
+
+                <!-- Redactie-uitleg -->
+                <p class="text-sm text-silver leading-relaxed">
+                  ${escapeHtml(item.rationale)}
+                </p>
+              </div>
+
+              <!-- Acties -->
+              <div class="pt-3 border-t border-borderSubtle/80 space-y-2.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  ${state.medium === 'series' ? `
+                    <button onclick="startFollowingFromSelection('${escapeHtml(item.id)}')" class="text-xs font-medium px-3 py-1.5 rounded-lg border transition cursor-pointer ${isFollowing ? 'bg-gold text-obsidian border-gold' : 'bg-goldMuted hover:bg-gold/25 text-gold border-gold/40'}">
+                      ${isFollowing ? 'Nu aan het volgen' : 'Volg deze serie'}
+                    </button>
+                  ` : ''}
+                  <button onclick="addToWatchlistFromSelection('${escapeHtml(item.id)}')" class="text-xs font-medium px-3 py-1.5 rounded-lg border transition cursor-pointer ${isInWatchlist ? 'bg-surfaceHover text-gold border-gold/40' : 'bg-obsidian hover:bg-surfaceHover text-ink border-borderSubtle'}">
+                    ${isInWatchlist ? 'Op kijklijst ✓' : '+ Kijklijst'}
+                  </button>
+                  <button onclick="toggleCardRating('${escapeHtml(item.id)}')" class="text-xs font-medium px-3 py-1.5 rounded-lg border transition cursor-pointer ${isRatingOpen ? 'bg-ink text-obsidian border-ink' : 'bg-obsidian hover:bg-surfaceHover text-silver hover:text-ink border-borderSubtle'}">
+                    Gezien
+                  </button>
+                  <button onclick="skipSelectionItem('${escapeHtml(item.id)}')" class="text-xs font-medium px-2.5 py-1.5 rounded-lg text-silver/80 hover:text-red-300 hover:bg-red-950/30 transition cursor-pointer ml-auto">
+                    Overslaan
+                  </button>
+                </div>
+
+                ${isRatingOpen ? `
+                  <div class="bg-obsidian border border-borderSubtle rounded-xl p-2.5 space-y-2">
+                    <div class="text-[11px] text-silver">Hoe vond je <span class="text-ink">${escapeHtml(item.title)}</span>?</div>
+                    <div class="flex flex-wrap gap-1.5">
+                      ${RATING_LEVELS.map(level => `
+                        <button onclick="rateSelectionItem('${escapeHtml(item.id)}', '${level}')" class="text-xs px-2.5 py-1 rounded-lg border transition cursor-pointer hover:brightness-125 ${getRatingBadgeClass(level)}">
+                          ${level}
+                        </button>
+                      `).join('')}
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        return `
+          <div class="space-y-3">
+            <div class="flex items-baseline justify-between border-b border-borderSubtle pb-2">
+              <h2 class="font-editorial text-xl font-medium text-ink">${escapeHtml(reg.label)}</h2>
+              <span class="text-xs text-silver">${escapeHtml(reg.subtitle)}</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              ${cardsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      grid.innerHTML = sectionsHtml;
+      if (animate) {
+        grid.classList.remove('animate-swap');
+        void grid.offsetWidth;
+        grid.classList.add('animate-swap');
+      }
+    }
+
+    function renderWatchlistView() {
+      // 1. Momenteel aan het volgen
+      const followingContainer = document.getElementById('currently-following-container');
+      if (followingContainer) {
+        if (!state.currentlyFollowing) {
+          followingContainer.innerHTML = `
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 py-2">
+              <div class="space-y-1">
+                <p class="text-sm text-ink font-medium">Je volgt op dit moment geen serie.</p>
+                <p class="text-xs text-silver">Kies één serie uit je 2-wekelijkse selectie of kijklijst om rustig te volgen zonder keuzestress.</p>
+              </div>
+              <button onclick="switchTab('selectie')" class="bg-gold hover:bg-[#e0b766] text-obsidian font-semibold text-xs sm:text-sm px-4 py-2 rounded-xl transition cursor-pointer self-start sm:self-auto">
+                Kies uit Selectie (8)
+              </button>
+            </div>
+          `;
+        } else {
+          const cf = state.currentlyFollowing;
+          followingContainer.innerHTML = `
+            <div class="space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                <div class="space-y-1">
+                  <h3 class="font-editorial text-2xl font-medium text-ink">${escapeHtml(cf.title)}</h3>
+                  <div class="flex flex-wrap items-center gap-2 text-xs text-silver">
+                    ${cf.country ? `<span>${escapeHtml(cf.country)}</span>` : ''}
+                    ${cf.year ? `<span>· ${escapeHtml(cf.year)}</span>` : ''}
+                    ${cf.genre ? `<span>· ${escapeHtml(cf.genre)}</span>` : ''}
+                    ${cf.duration ? `<span>· ${escapeHtml(cf.duration)}</span>` : ''}
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button onclick="toggleFollowingRating()" class="bg-gold hover:bg-[#e0b766] text-obsidian font-semibold text-xs px-3.5 py-2 rounded-xl transition cursor-pointer">
+                    Afgerond / Gezien
+                  </button>
+                  <button onclick="stopFollowing()" class="text-xs text-silver hover:text-ink border border-borderSubtle hover:border-silver/40 px-3 py-2 rounded-xl transition cursor-pointer">
+                    Stop met volgen
+                  </button>
+                </div>
+              </div>
+
+              <div class="space-y-1.5">
+                <label for="cf-progress-input" class="text-[11px] uppercase tracking-wider text-silver">Voortgang / notitie</label>
+                <input id="cf-progress-input" type="text" value="${escapeHtml(cf.progressNote || '')}" oninput="updateFollowingProgress(this.value)" placeholder="Bijv. Seizoen 1, aflevering 4" class="w-full bg-obsidian border border-borderSubtle rounded-xl px-3.5 py-2 text-sm text-ink placeholder-silver/60 focus:outline-none focus:border-gold" />
+              </div>
+
+              ${isFollowingRatingOpen ? `
+                <div class="bg-obsidian border border-gold/40 rounded-xl p-3 space-y-2">
+                  <div class="text-xs text-silver">Geef een eindoordeel voor <span class="text-ink font-medium">${escapeHtml(cf.title)}</span>:</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${RATING_LEVELS.map(level => `
+                      <button onclick="rateCurrentlyFollowing('${level}')" class="text-xs px-3 py-1.5 rounded-lg border transition cursor-pointer hover:brightness-125 ${getRatingBadgeClass(level)}">
+                        ${level}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }
+      }
+
+      // 2. Kijklijst
+      const wlContainer = document.getElementById('watchlist-container');
+      if (wlContainer) {
+        if (state.watchlist.length === 0) {
+          wlContainer.innerHTML = `
+            <div class="md:col-span-2 bg-surface border border-borderSubtle rounded-2xl p-6 text-center text-sm text-silver">
+              Je kijklijst is leeg. Voeg hierboven een titel toe of sla iets op vanuit <button onclick="switchTab('selectie')" class="text-gold underline cursor-pointer">Selectie (8)</button>.
+            </div>
+          `;
+        } else {
+          wlContainer.innerHTML = state.watchlist.map(item => {
+            const isRatingOpen = activeWatchlistRatingId === item.id;
+            return `
+              <div class="bg-surface border border-borderSubtle rounded-2xl p-4 flex flex-col justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex items-start justify-between gap-2">
+                    <h3 class="font-editorial text-lg font-medium text-ink">${escapeHtml(item.title)}</h3>
+                    <span class="text-[11px] px-2 py-0.5 rounded-md bg-obsidian border border-borderSubtle text-silver whitespace-nowrap">${escapeHtml(item.type || 'Film')}</span>
+                  </div>
+                  <div class="text-xs text-silver">
+                    ${item.year ? `<span>${escapeHtml(item.year)}</span>` : ''}
+                    ${item.year && item.note ? ' · ' : ''}
+                    ${item.note ? `<span>${escapeHtml(item.note)}</span>` : ''}
+                  </div>
+                </div>
+
+                <div class="pt-2 border-t border-borderSubtle/70 space-y-2">
+                  <div class="flex flex-wrap items-center gap-2">
+                    ${item.type === 'TV-Serie' ? `
+                      <button onclick="startFollowingFromWatchlist('${escapeHtml(item.id)}')" class="text-xs font-medium px-2.5 py-1.5 rounded-lg bg-goldMuted hover:bg-gold/25 text-gold border border-gold/40 transition cursor-pointer">
+                        Nu volgen
+                      </button>
+                    ` : ''}
+                    <button onclick="toggleWatchlistRating('${escapeHtml(item.id)}')" class="text-xs font-medium px-2.5 py-1.5 rounded-lg bg-obsidian hover:bg-surfaceHover text-ink border border-borderSubtle transition cursor-pointer">
+                      Gezien
+                    </button>
+                    <button onclick="removeFromWatchlist('${escapeHtml(item.id)}')" class="text-xs text-silver hover:text-red-300 px-2 py-1.5 rounded-lg ml-auto transition cursor-pointer">
+                      Verwijder
+                    </button>
+                  </div>
+
+                  ${isRatingOpen ? `
+                    <div class="bg-obsidian border border-borderSubtle rounded-xl p-2.5 space-y-2">
+                      <div class="text-[11px] text-silver">Beoordeling voor <span class="text-ink">${escapeHtml(item.title)}</span>:</div>
+                      <div class="flex flex-wrap gap-1.5">
+                        ${RATING_LEVELS.map(level => `
+                          <button onclick="rateWatchlistItem('${escapeHtml(item.id)}', '${level}')" class="text-xs px-2.5 py-1 rounded-lg border transition cursor-pointer hover:brightness-125 ${getRatingBadgeClass(level)}">
+                            ${level}
+                          </button>
+                        `).join('')}
+                      </div>
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    function renderProfileView() {
+      // Filter pills
+      const filterPills = document.getElementById('rating-filter-pills');
+      if (filterPills) {
+        const filters = ['Alles', ...RATING_LEVELS];
+        filterPills.innerHTML = filters.map(f => {
+          const count = f === 'Alles'
+            ? state.ratings.length
+            : state.ratings.filter(r => r.rating === f).length;
+          const active = state.ratingFilter === f;
+          const cls = active
+            ? 'bg-goldMuted text-gold border-gold/60 font-semibold'
+            : 'bg-surface text-silver border-borderSubtle hover:text-ink';
+          return `
+            <button onclick="setRatingFilter('${f}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border transition whitespace-nowrap cursor-pointer ${cls}">
+              <span>${f}</span>
+              <span class="text-[10px] opacity-75">(${count})</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      // Zoekfilter + lijst
+      const searchInput = document.getElementById('rating-search');
+      const query = (searchInput ? searchInput.value : '').trim().toLowerCase();
+
+      const filtered = state.ratings.filter(r => {
+        const matchLevel = state.ratingFilter === 'Alles' || r.rating === state.ratingFilter;
+        const matchQuery = !query ||
+          r.title.toLowerCase().includes(query) ||
+          (r.note && r.note.toLowerCase().includes(query));
+        return matchLevel && matchQuery;
+      });
+
+      const listEl = document.getElementById('ratings-list');
+      if (listEl) {
+        if (filtered.length === 0) {
+          listEl.innerHTML = `
+            <div class="md:col-span-2 bg-surface border border-borderSubtle rounded-2xl p-6 text-center text-sm text-silver">
+              Geen beoordelingen gevonden voor deze filter.
+            </div>
+          `;
+        } else {
+          listEl.innerHTML = filtered.map(r => `
+            <div class="bg-surface border border-borderSubtle rounded-2xl p-4 flex items-start justify-between gap-3">
+              <div class="space-y-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h4 class="font-medium text-sm sm:text-base text-ink truncate">${escapeHtml(r.title)}</h4>
+                  <span class="text-[11px] text-silver px-2 py-0.5 rounded-md bg-obsidian border border-borderSubtle">${escapeHtml(r.type)}</span>
+                </div>
+                ${r.note ? `<p class="text-xs text-silver">${escapeHtml(r.note)}</p>` : ''}
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <select onchange="updateRatingScore('${escapeHtml(r.id)}', this.value)" aria-label="Beoordeling wijzigen" class="text-xs px-2 py-1 rounded-lg border bg-obsidian cursor-pointer focus:outline-none ${getRatingBadgeClass(r.rating)}">
+                  ${RATING_LEVELS.map(lvl => `<option value="${lvl}" class="bg-obsidian text-ink" ${r.rating === lvl ? 'selected' : ''}>${lvl}</option>`).join('')}
+                </select>
+                <button onclick="deleteRating('${escapeHtml(r.id)}')" title="Verwijderen" class="text-silver/70 hover:text-red-300 p-1 rounded-lg transition cursor-pointer" aria-label="Verwijder beoordeling">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+
+      // Overgeslagen lijst
+      const skippedCount = document.getElementById('skipped-count');
+      const skippedList = document.getElementById('skipped-list');
+      if (skippedCount) skippedCount.textContent = String(state.skipped.length);
+      if (skippedList) {
+        if (state.skipped.length === 0) {
+          skippedList.innerHTML = `<span class="text-xs text-silver/70">Nog geen titels overgeslagen.</span>`;
+        } else {
+          skippedList.innerHTML = state.skipped.map((title, idx) => `
+            <span class="inline-flex items-center gap-1.5 text-xs bg-surface border border-borderSubtle text-silver px-3 py-1.5 rounded-full">
+              <span>${escapeHtml(title)}</span>
+              <button onclick="unskipTitle(${idx})" title="Weer toestaan" class="text-silver hover:text-ink cursor-pointer">×</button>
+            </span>
+          `).join('');
+        }
+      }
+    }
+
+    // =========================================================================
+    // INITIALISATIE
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      syncStateLists(state);
+      saveState();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
